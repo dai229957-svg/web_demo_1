@@ -1,0 +1,1804 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+    <title>FocusCube — Đo lường & Cải thiện Attention Span (U-Invent 9, VNUK)</title>
+    <meta name="description" content="FocusCube — khối lập phương 100 mm đo mức độ gián đoạn trong phiên học. Website đo phản xạ Stroop, hiển thị Chỉ số Ổn định Phiên học (SSI) và lịch sử tiến bộ."/>
+    <link href="result_image-removebg-preview.png" rel="icon" type="image/png"/>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+
+        :root {
+            --paper: #F4F6FC;
+            --primary: #4F46E5;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+            --fc-red: #E11D48;
+            --fc-blue: #2563EB;
+            --fc-yellow: #D97706;
+            --fc-white: #64748B;
+            --fc-black: #0F172A;
+        }
+
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+            background-color: var(--paper);
+            color: #475069;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+            background:
+                radial-gradient(900px 520px at 8% -6%, rgba(99,102,241,.08), transparent 60%),
+                radial-gradient(800px 520px at 95% 12%, rgba(217,70,239,.06), transparent 60%),
+                radial-gradient(700px 500px at 50% 110%, rgba(245,158,11,.06), transparent 60%);
+        }
+
+        h1, h2, h3, .header-brand { font-family: 'Sora', 'Be Vietnam Pro', sans-serif; letter-spacing: -0.02em; }
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace !important; }
+        .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: .72rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--primary); }
+        #s-word, #s-final, #q-score, #ssi-total { font-family: 'Sora', sans-serif; }
+
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #ECEFF9; }
+        ::-webkit-scrollbar-thumb { background: #C3CBEA; border-radius: 99px; border: 2px solid #ECEFF9; }
+        ::-webkit-scrollbar-thumb:hover { background: #A5B1DE; }
+        ::selection { background: #C7D2FE; color: #1E1B4B; }
+        :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+
+        .section-padding { padding: 5rem 1.5rem; max-width: 1200px; margin: 0 auto; }
+
+        #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 60;
+            background: linear-gradient(90deg, #6366F1, #A855F7, #F59E0B);
+            transform-origin: left; transform: scaleX(0); }
+
+        .nav-item { position: relative; color: #4B5573; transition: color .18s var(--ease), background-color .18s var(--ease); }
+        .nav-item::after { content: ""; position: absolute; left: .75rem; right: .75rem; bottom: .25rem; height: 2px;
+            background: linear-gradient(90deg, #6366F1, #A855F7); border-radius: 2px;
+            transform: scaleX(0); transform-origin: left; transition: transform .25s var(--ease); }
+        .nav-item:hover { color: #312E81; background: rgba(99,102,241,.07); }
+        .nav-item:hover::after { transform: scaleX(1); }
+        .header-brand { background: linear-gradient(90deg, #4F46E5 0%, #9333EA 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .hud { position: relative; }
+        .hud::before, .hud::after { content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none; border-color: rgba(255,255,255,.5); border-style: solid; z-index: 20; }
+        .hud::before { top: 14px; left: 14px; border-width: 2px 0 0 2px; }
+        .hud::after { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
+
+        .marker-highlight { position: relative; display: inline-block; z-index: 0; }
+        .marker-highlight::after { content: ""; position: absolute; left: 0; right: 0; bottom: .04em; height: .3em;
+            background: rgba(251,191,36,.35); border-radius: .12em; z-index: -1;
+            transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease) .5s; }
+        .reveal.active .marker-highlight::after { transform: scaleX(1); }
+
+        .reveal { opacity: 0; transform: translateY(24px);
+            transition: opacity .7s var(--ease), transform .7s var(--ease); }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+        .reveal-focus { filter: blur(8px); transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease); }
+        .reveal-focus.active { filter: blur(0); }
+
+        .hover-card { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
+        .hover-card:hover { transform: translateY(-6px); box-shadow: 0 24px 48px -20px rgba(49,46,129,.22); }
+        .btn-jelly { transition: transform .16s var(--ease), box-shadow .25s var(--ease), background-color .18s var(--ease), border-color .18s var(--ease); }
+        .btn-jelly:active { transform: scale(.96); transition-duration: .08s; }
+        .btn-jelly:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+        .blob-drift { animation: blobDrift 13s ease-in-out infinite alternate; }
+        .blob-drift-alt { animation: blobDrift 9s ease-in-out infinite alternate-reverse; }
+        @keyframes blobDrift { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(26px, -20px) scale(1.05); } }
+        .status-dot { animation: statusPulse 2.4s ease-in-out infinite; }
+        @keyframes statusPulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(251,191,36,.5); } 50% { opacity: .65; box-shadow: 0 0 0 5px rgba(251,191,36,0); } }
+
+        .bar { width: 6px; background: white; border-radius: 99px; box-shadow: 0 0 8px rgba(255,255,255,.55); animation: sound 0ms -800ms linear infinite alternate; }
+        @keyframes sound { 0% { height: 6px; opacity: .35; } 100% { height: 28px; opacity: 1; } }
+        .playing .bar { animation-duration: 400ms; }
+
+        :fullscreen #stroop-content {
+            background: linear-gradient(135deg, #1E1B4B, #312E81 55%, #4C1D95);
+            display: flex; align-items: center; justify-content: center;
+            height: 100vh; width: 100vw; border-radius: 0; padding: 2rem;
+        }
+        :fullscreen h2, :fullscreen h3, :fullscreen span { color: white !important; }
+        :fullscreen #s-word { font-size: 8rem; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .shake { animation: shake .4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes flashGreen {
+            0% { background-color: #DCFCE7; box-shadow: 0 0 0 2px #4ADE80, 0 0 26px rgba(74,222,128,.45); transform: scale(1.04); }
+            100% { background-color: #FFFFFF; box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        }
+        .correct-flash { animation: flashGreen .4s ease-out; }
+
+        #s-options button { background-color: #FFFFFF; border: 2px solid #E0E7FF; color: #312E81; font-family: 'Sora', sans-serif;
+            transition: border-color .16s var(--ease), background-color .16s var(--ease), transform .16s var(--ease), box-shadow .16s var(--ease); }
+        #s-options button:hover { border-color: #818CF8; background-color: #EEF2FF; transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(15,10,60,.5); }
+        #s-options button.text-red-500, #s-options button.border-red-500 { color: #DC2626; border-color: #EF4444; }
+        #q-options button { background: #FFFFFF; border-color: #E0E7FF;
+            transition: border-color .18s var(--ease), background-color .18s var(--ease), transform .18s var(--ease), box-shadow .18s var(--ease); }
+        #q-options button:hover { border-color: #A5B4FC; background-color: #EEF2FF; transform: translateX(4px); box-shadow: 0 8px 20px -12px rgba(49,46,129,.25); }
+        #q-progress { background: linear-gradient(90deg, #6366F1, #A855F7) !important; }
+
+        input[type="email"]:focus { border-color: #6366F1 !important; box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+
+        /* ===== FOCUSCUBE — khối 3D CSS (không dùng WebGL để nhẹ máy) ===== */
+        .cube-stage {
+            width: 190px; height: 190px; margin: 0 auto;
+            perspective: 900px; perspective-origin: 50% 45%;
+        }
+        .cube-scene { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s var(--ease); }
+        .cube-face {
+            position: absolute; inset: 0; margin: auto;
+            width: 120px; height: 120px; border-radius: 14px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            font-weight: 800; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+            color: #fff; backface-visibility: hidden; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25), 0 18px 30px -18px rgba(15,23,42,.7);
+        }
+        .fc-screen { background: linear-gradient(135deg, #0F172A, #334155); transform: translateZ(60px); }
+        .fc-black { background: linear-gradient(135deg, #0B1220, #1E293B); transform: rotateY(180deg) translateZ(60px); }
+        .fc-red   { background: linear-gradient(135deg, #E11D48, #9F1239); transform: rotateX(90deg) translateZ(60px); }
+        .fc-blue  { background: linear-gradient(135deg, #2563EB, #1E3A8A); transform: rotateY(90deg) translateZ(60px); }
+        .fc-yellow{ background: linear-gradient(135deg, #F59E0B, #B45309); transform: rotateX(-90deg) translateZ(60px); }
+        .fc-white { background: linear-gradient(135deg, #E2E8F0, #94A3B8); color: #0F172A; transform: rotateY(-90deg) translateZ(60px); }
+        .fc-face-tag { font-size: .55rem; opacity: .85; font-weight: 600; letter-spacing: .1em; }
+        .cube-shadow { width: 150px; height: 16px; margin: 10px auto 0; background: radial-gradient(ellipse at center, rgba(15,23,42,.28), transparent 70%); }
+
+        /* Biểu đồ phân rã SSI */
+        .ssi-bar-track { background: #EDEFF9; border-radius: 99px; height: 14px; overflow: hidden; }
+        .ssi-bar-fill { height: 100%; border-radius: 99px; transition: width .8s var(--ease); }
+        .chart-row { display: grid; grid-template-columns: minmax(88px, 34%) 1fr auto; gap: .75rem; align-items: center; }
+        @media (max-width: 420px) {
+            .chart-row { grid-template-columns: 1fr; gap: .25rem; }
+            .cube-stage { width: 160px; height: 160px; }
+            .section-padding { padding: 3.5rem 1rem; }
+        }
+
+        .sr-only {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+        }
+        .skip-link {
+            position: absolute; left: -9999px; top: 0; z-index: 100;
+            background: #312E81; color: #fff; padding: .75rem 1.25rem; border-radius: 0 0 12px 0; font-weight: 700;
+        }
+        .skip-link:focus { left: 0; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+            .reveal, .reveal-focus { opacity: 1; transform: none; filter: none; transition: none; }
+            .cube-scene { transition: none; }
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+    <a class="skip-link" href="#main">Bỏ qua điều hướng, tới nội dung chính</a>
+    <div id="scroll-progress" aria-hidden="true"></div>
+
+    <header class="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-indigo-100 shadow-[0_8px_30px_-14px_rgba(49,46,129,.18)]">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center" aria-label="Điều hướng chính">
+            <a class="flex items-center gap-2 group smooth-link" href="#home">
+                <span class="bg-indigo-50 p-1.5 rounded-lg group-hover:bg-indigo-100 transition duration-300 border border-indigo-100">
+                    <i data-lucide="box" class="w-7 h-7 text-indigo-600" aria-hidden="true"></i>
+                </span>
+                <span class="text-xl font-extrabold tracking-tight header-brand">FOCUSCUBE</span>
+            </a>
+            <div class="hidden lg:flex items-center gap-1">
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#home">Tổng quan</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#knowledge">Kiến thức</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#focuscube">FocusCube</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#stroop-test">Đo lường</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#results">Kết quả</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#audio-station">Âm nền</a>
+                <a class="nav-item px-3 py-2 text-sm font-bold rounded-lg smooth-link" href="#solutions">Giải pháp</a>
+                <a class="btn-jelly px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-lg shadow-indigo-200 ml-2 transition smooth-link" href="#contact">Liên Hệ</a>
+            </div>
+            <button class="lg:hidden p-3 text-slate-600 hover:bg-indigo-50 rounded-lg transition" id="mobileMenuBtn"
+                    aria-label="Mở menu" aria-expanded="false" aria-controls="mobileMenu">
+                <i data-lucide="menu" class="w-6 h-6" aria-hidden="true"></i>
+            </button>
+        </nav>
+        <div id="mobileMenu" class="hidden lg:hidden bg-white border-t border-indigo-100 p-4 space-y-2 shadow-xl absolute w-full z-50">
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#home">Trang chủ</a>
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#knowledge">Kiến thức</a>
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#focuscube">Kết nối FocusCube</a>
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#stroop-test">Đo lường</a>
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#results">Kết quả &amp; SSI</a>
+            <a class="block px-4 py-3 font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg smooth-link transition" href="#audio-station">Âm nền hỗ trợ</a>
+        </div>
+    </header>
+
+    <main id="main">
+
+        <!-- ============ HERO ============ -->
+        <section class="section-padding pt-12 text-center" id="home">
+            <div class="reveal reveal-focus hud bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500 rounded-[2.5rem] p-8 md:p-16 text-white shadow-2xl shadow-indigo-200 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 blob-drift pointer-events-none" aria-hidden="true"></div>
+                <div class="absolute bottom-0 right-0 w-96 h-96 bg-amber-300/20 rounded-full blur-3xl translate-x-1/3 translate-y-1/3 blob-drift-alt pointer-events-none" aria-hidden="true"></div>
+                <div class="relative z-10">
+                    <span class="inline-flex items-center gap-2 py-1 px-4 rounded-full bg-white/10 backdrop-blur-sm border border-white/25 text-xs font-bold tracking-wider mb-6 uppercase text-indigo-50 shadow-sm">
+                        <span class="w-2 h-2 bg-amber-300 rounded-full status-dot" aria-hidden="true"></span> U-Invent 9 · Cuộc thi Sáng tạo KHCN dành cho học sinh THPT toàn quốc lần thứ 9 (VNUK)
+                    </span>
+                    <h1 class="reveal text-4xl md:text-6xl font-extrabold mb-6 leading-tight" style="transition-delay: 70ms;">
+                        FocusCube — <br/> <span class="text-amber-300 marker-highlight">đo</span> sự tập trung, không phán xét
+                    </h1>
+                    <p class="reveal text-lg md:text-2xl text-indigo-100 mb-10 max-w-3xl mx-auto font-medium leading-relaxed" style="transition-delay: 140ms;">
+                        Một khối lập phương 100 mm đặt trên bàn học. Mỗi lần bạn xoay mặt đỏ lên trên,
+                        bắt đầu một phiên 25 phút — và mọi lần gián đoạn đều được ghi lại thành dữ liệu nhìn thấy được.
+                        Song hành với đó là website đo phản xạ và rèn tập trung.
+                    </p>
+                    <div class="reveal flex flex-col sm:flex-row justify-center gap-4" style="transition-delay: 210ms;">
+                        <a href="#focuscube" class="btn-jelly bg-amber-400 text-amber-950 px-10 py-4 rounded-xl font-bold text-lg shadow-xl shadow-amber-900/20 hover:bg-amber-300 flex items-center justify-center gap-2 smooth-link">
+                            <i data-lucide="bluetooth" class="w-5 h-5" aria-hidden="true"></i> KẾT NỐI FOCUSCUBE
+                        </a>
+                        <a href="#stroop-test" class="btn-jelly bg-white/10 backdrop-blur-md text-white border border-white/25 px-10 py-4 rounded-xl font-bold text-lg shadow-xl hover:bg-white/20 hover:border-white/40 flex items-center justify-center gap-2 smooth-link">
+                            <i data-lucide="zap" class="w-5 h-5" aria-hidden="true"></i> ĐO PHẢN XẠ (STROOP)
+                        </a>
+                    </div>
+                    <div class="reveal mt-12 grid grid-cols-3 gap-3 max-w-2xl mx-auto" style="transition-delay: 280ms;">
+                        <div class="bg-white/10 border border-white/20 rounded-2xl py-4 backdrop-blur-sm"><div class="text-2xl md:text-3xl font-extrabold">100 mm</div><div class="text-xs text-indigo-100 mt-1">Khối gỗ + mica khói</div></div>
+                        <div class="bg-white/10 border border-white/20 rounded-2xl py-4 backdrop-blur-sm"><div class="text-2xl md:text-3xl font-extrabold">4 phép đo</div><div class="text-xs text-indigo-100 mt-1">IMU · Lux · Mic · Stroop</div></div>
+                        <div class="bg-white/10 border border-white/20 rounded-2xl py-4 backdrop-blur-sm"><div class="text-2xl md:text-3xl font-extrabold">SSI 0–100</div><div class="text-xs text-indigo-100 mt-1">Chỉ số Ổn định phiên học</div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ KIẾN THỨC (giữ chủ đề attention span) ============ -->
+        <section class="section-padding" id="knowledge">
+            <div class="text-center mb-16 reveal">
+                <span class="eyebrow block mb-3">01 · Khoa học</span>
+                <h2 class="text-4xl font-extrabold text-indigo-950 mb-4 inline-flex items-center gap-3">
+                    <i data-lucide="book-open" class="text-indigo-600" aria-hidden="true"></i> Cơ Sở Khoa Học Về Attention Span
+                </h2>
+                <p class="text-slate-500 max-w-2xl mx-auto text-lg">Hiểu rõ cơ chế gián đoạn là bước đầu để đo — và sửa — thói quen học tập.</p>
+            </div>
+            <div class="grid md:grid-cols-3 gap-8 mb-16">
+                <div class="p-8 bg-white rounded-3xl border border-indigo-100 shadow-sm hover-card reveal">
+                    <div class="eyebrow mb-4" style="color:#6366F1;">Module 01</div>
+                    <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-6 border border-indigo-100"><i data-lucide="activity" class="w-8 h-8" aria-hidden="true"></i></div>
+                    <h3 class="text-xl font-bold text-indigo-950 mb-3">1. Cạm bẫy Dopamine</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Các video ngắn tạo ra những cú "hích" Dopamine liên tục. Não bộ quen với phần thưởng tức thì và lười xử lý thông tin dài.</p>
+                </div>
+                <div class="p-8 bg-white rounded-3xl border border-rose-100 shadow-sm hover-card reveal" style="transition-delay: 100ms;">
+                    <div class="eyebrow mb-4" style="color:#E11D48;">Module 02</div>
+                    <div class="w-14 h-14 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mb-6 border border-rose-100"><i data-lucide="brain" class="w-8 h-8" aria-hidden="true"></i></div>
+                    <h3 class="text-xl font-bold text-indigo-950 mb-3">2. Thùy Trán (PFC)</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Vùng não chịu trách nhiệm lập kế hoạch và kiềm chế bị suy yếu kết nối, khiến bạn dễ bốc đồng và khó ngồi yên.</p>
+                </div>
+                <div class="p-8 bg-white rounded-3xl border border-amber-100 shadow-sm hover-card reveal" style="transition-delay: 200ms;">
+                    <div class="eyebrow mb-4" style="color:#B45309;">Module 03</div>
+                    <div class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mb-6 border border-amber-100"><i data-lucide="refresh-cw" class="w-8 h-8" aria-hidden="true"></i></div>
+                    <h3 class="text-xl font-bold text-indigo-950 mb-3">3. Tính dẻo Thần kinh</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">Não bộ có khả năng tái cấu trúc. Rèn luyện đúng cách, đo lại định kỳ, não bộ sẽ hồi phục khả năng tập trung.</p>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-indigo-50 to-violet-50 border border-indigo-100 rounded-[2.5rem] p-8 md:p-12 reveal">
+                <div class="grid md:grid-cols-2 gap-12 items-center">
+                    <div>
+                        <h3 class="text-2xl font-bold text-indigo-950 mb-6 flex items-center gap-2">
+                            <i data-lucide="pie-chart" class="w-6 h-6 text-indigo-600" aria-hidden="true"></i> Dữ Liệu Khảo Sát
+                        </h3>
+                        <figure class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-100 rotate-1 hover:rotate-0 transition duration-500">
+                            <img src="z7115834104846_9cc2a73627f9b63ca380e4355ccb7165.jpg"
+                                 alt="Biểu đồ khảo sát về nhận thức của học sinh với hiện tượng suy giảm tập trung (brainrot)."
+                                 class="w-full h-auto rounded-xl" loading="lazy" decoding="async">
+                            <figcaption class="text-center text-xs text-slate-500 mt-2 italic">
+                                Biểu đồ tỉ lệ nhận thức về suy giảm tập trung — <b>nguồn: khảo sát nội bộ của đội, N=150</b> (số liệu minh hoạ cho giao diện; phải thay bằng dữ liệu thật trước khi nộp hồ sơ).
+                            </figcaption>
+                        </figure>
+                    </div>
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-indigo-100">
+                            <h4 class="font-bold text-indigo-950 mb-2 text-lg">💡 Con số biết nói:</h4>
+                            <ul class="space-y-3 text-slate-600">
+                                <li class="flex items-start gap-3"><i data-lucide="alert-circle" class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" aria-hidden="true"></i><span><strong class="text-indigo-950">54%</strong> học sinh chưa bao giờ nghe đến khái niệm suy giảm tập trung dù đang mắc phải.</span></li>
+                                <li class="flex items-start gap-3"><i data-lucide="clock" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" aria-hidden="true"></i><span>Thời gian trung bình sử dụng MXH: <strong class="text-indigo-950">3.5 giờ/ngày</strong>.</span></li>
+                            </ul>
+                        </div>
+                        <div class="text-center">
+                            <button id="startQuizBtn" class="btn-jelly w-full bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700 shadow-lg shadow-indigo-200 flex items-center justify-center gap-2">
+                                <i data-lucide="clipboard-list" class="w-5 h-5" aria-hidden="true"></i> LÀM BÀI KHẢO SÁT NHANH
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quizContainer" class="hidden mt-8 bg-white p-8 rounded-3xl shadow-xl border border-indigo-100">
+                    <div id="q-play">
+                        <div class="w-full bg-indigo-50 h-3 rounded-full mb-2 overflow-hidden">
+                            <div id="q-progress" class="h-3 rounded-full transition-all duration-500" style="width:0%"
+                                 role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-label="Tiến độ khảo sát"></div>
+                        </div>
+                        <p id="q-progress-text" class="text-xs font-mono text-slate-500 mb-4">Câu 1/5</p>
+                        <h4 id="q-question" class="text-xl font-bold text-indigo-950 mb-6">Câu hỏi...</h4>
+                        <div id="q-options" class="space-y-3" role="group" aria-labelledby="q-question"></div>
+                    </div>
+                    <div id="q-result" class="hidden text-center">
+                        <div class="text-5xl font-extrabold text-indigo-600 mb-2" id="q-score">0/20</div>
+                        <p id="q-msg" class="text-slate-600 font-bold text-lg mb-6">Kết quả</p>
+                        <button id="quizCloseBtn" class="text-indigo-600 font-bold underline hover:text-indigo-800 transition">Đóng khảo sát</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ FOCUSCUBE — KẾT NỐI THIẾT BỊ ============ -->
+        <section class="section-padding" id="focuscube">
+            <div class="text-center mb-12 reveal">
+                <span class="eyebrow block mb-3">02 · Thiết bị</span>
+                <h2 class="text-4xl font-extrabold text-indigo-950 mb-4 inline-flex items-center gap-3">
+                    <i data-lucide="box" class="text-indigo-600" aria-hidden="true"></i> Kết nối FocusCube
+                </h2>
+                <p class="text-slate-500 max-w-2xl mx-auto text-lg">
+                    Cube gửi dữ liệu qua <b>Wi-Fi</b> nhờ camera: máy tính hoặc điện thoại chỉ cần vào cùng Wi-Fi <b>"migel"</b> rồi mở <b>http://focuscube.local</b> (hoặc địa chỉ hiện trên màn hình cube). Cube tự quyết định chế độ — website chỉ phản chiếu dữ liệu.
+                </p>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-8">
+                <!-- Cột trái: bảng điều khiển -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 md:p-8 reveal">
+                        <h3 class="text-xl font-bold text-indigo-950 mb-4 flex items-center gap-2">
+                            <i data-lucide="cable" class="w-5 h-5 text-indigo-600" aria-hidden="true"></i> Bảng điều khiển kết nối
+                        </h3>
+
+                        <div id="conn-banner" role="status" aria-live="polite"
+                             class="mb-5 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm font-medium text-indigo-900">
+                            Chưa kết nối. Vào Wi-Fi “migel”, nhập địa chỉ camera (xem trên màn hình cube) rồi bấm “Kết nối Wi-Fi”.
+                        </div>
+
+                        <div id="camAddrRow" class="mb-3">
+                            <label for="camAddr" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Địa chỉ camera</label>
+                            <input id="camAddr" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+                                   placeholder="http://focuscube.local  hoặc  http://192.168.x.x (hiện trên màn hình cube)"
+                                   class="w-full rounded-xl border-2 border-indigo-200 px-4 py-3 font-mono text-sm focus:border-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <button id="btnWifi" type="button"
+                                    class="btn-jelly flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 text-white font-bold px-6 py-4 rounded-xl hover:bg-indigo-700 shadow-lg shadow-indigo-200">
+                                <i data-lucide="wifi" class="w-5 h-5" aria-hidden="true"></i> Kết nối Wi-Fi
+                            </button>
+                            <button id="btnDisconnect" type="button" disabled
+                                    class="btn-jelly inline-flex items-center justify-center gap-2 bg-slate-100 text-slate-600 font-bold px-6 py-4 rounded-xl border border-slate-200">
+                                <i data-lucide="unplug" class="w-5 h-5" aria-hidden="true"></i> Ngắt
+                            </button>
+                        </div>
+
+                        <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 text-sm">
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                                <dt class="text-slate-500 text-xs uppercase tracking-wider">Kết nối</dt>
+                                <dd id="stLink" class="font-bold text-slate-700 mt-1">—</dd>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                                <dt class="text-slate-500 text-xs uppercase tracking-wider">Firmware</dt>
+                                <dd id="stFw" class="font-bold text-slate-700 mt-1 font-mono">—</dd>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                                <dt class="text-slate-500 text-xs uppercase tracking-wider">Hiệu chỉnh IMU</dt>
+                                <dd id="stCal" class="font-bold text-slate-700 mt-1">—</dd>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                                <dt class="text-slate-500 text-xs uppercase tracking-wider">Camera</dt>
+                                <dd id="stCam" class="font-bold text-slate-700 mt-1">—</dd>
+                            </div>
+                        </dl>
+
+                        <details class="mt-6 group">
+                            <summary class="cursor-pointer text-sm font-bold text-indigo-700 hover:text-indigo-900">
+                                Nhập dữ liệu thủ công (dự phòng khi không kết nối được Wi-Fi)
+                            </summary>
+                            <div class="mt-3">
+                                <label for="manualData" class="block text-sm text-slate-600 mb-2">
+                                    Dán các dòng JSON kiểu <code>{"t":"res", …}</code> hoặc <code>{"t":"camera_res", …}</code> lấy từ Serial Monitor.
+                                </label>
+                                <textarea id="manualData" rows="4" placeholder='{"t":"res","ssi":73.8,…}'
+                                          class="w-full px-4 py-3 rounded-xl bg-white border border-indigo-200 text-slate-700 font-mono text-xs focus:outline-none"></textarea>
+                                <button id="btnManual" type="button" class="mt-2 btn-jelly bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700">
+                                    Phân tích dữ liệu
+                                </button>
+                            </div>
+                        </details>
+                    </div>
+
+                    <!-- Bảng chế độ -->
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 md:p-8 reveal">
+                        <h3 class="text-xl font-bold text-indigo-950 mb-4 flex items-center gap-2">
+                            <i data-lucide="layout-grid" class="w-5 h-5 text-indigo-600" aria-hidden="true"></i> Sáu mặt của FocusCube
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm border-collapse min-w-[520px]">
+                                <caption class="sr-only">Bảng tra cứu 6 mặt FocusCube và chế độ tương ứng</caption>
+                                <thead>
+                                    <tr class="text-left text-slate-500 text-xs uppercase tracking-wider">
+                                        <th scope="col" class="py-2 pr-4">Mặt</th>
+                                        <th scope="col" class="py-2 pr-4">Chế độ</th>
+                                        <th scope="col" class="py-2 pr-4">Thời lượng</th>
+                                        <th scope="col" class="py-2">Nhận biết khi mở</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="faceTable" class="text-slate-600"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cột phải: cube 3D + telemetry -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-gradient-to-br from-[#1E1B4B] to-[#312E81] rounded-3xl p-6 md:p-8 text-white shadow-xl reveal">
+                        <h3 class="text-lg font-bold mb-1">Trạng thái cube</h3>
+                        <p id="faceLabel" class="text-indigo-200 text-sm mb-5" aria-live="polite">Chưa nhận dữ liệu từ thiết bị.</p>
+
+                        <div class="cube-stage" id="cubeStage" role="img" aria-label="Mô phỏng khối FocusCube, mặt đang hướng lên chưa xác định">
+                            <div class="cube-scene" id="cubeScene">
+                                <div class="cube-face fc-screen"><i data-lucide="monitor" class="w-6 h-6" aria-hidden="true"></i><span>Màn hình</span><span class="fc-face-tag">Xem kết quả</span></div>
+                                <div class="cube-face fc-black"><i data-lucide="moon" class="w-6 h-6" aria-hidden="true"></i><span>Đen</span><span class="fc-face-tag">Tắt</span></div>
+                                <div class="cube-face fc-red"><i data-lucide="timer" class="w-6 h-6" aria-hidden="true"></i><span>Đỏ</span><span class="fc-face-tag">Pomodoro 25'</span></div>
+                                <div class="cube-face fc-blue"><i data-lucide="waves" class="w-6 h-6" aria-hidden="true"></i><span>Xanh</span><span class="fc-face-tag">Deep Work 45'</span></div>
+                                <div class="cube-face fc-yellow"><i data-lucide="hourglass" class="w-6 h-6" aria-hidden="true"></i><span>Vàng</span><span class="fc-face-tag">Kiểm tra 15'</span></div>
+                                <div class="cube-face fc-white"><i data-lucide="zap" class="w-6 h-6" aria-hidden="true"></i><span>Trắng</span><span class="fc-face-tag">Stroop</span></div>
+                            </div>
+                        </div>
+                        <div class="cube-shadow" aria-hidden="true"></div>
+
+                        <dl class="grid grid-cols-2 gap-3 mt-6 text-sm">
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Còn lại</dt><dd id="tRemain" class="font-mono font-bold text-lg mt-1">—</dd></div>
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Đã học</dt><dd id="tElapsed" class="font-mono font-bold text-lg mt-1">—</dd></div>
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Ánh sáng</dt><dd id="tLux" class="font-mono font-bold text-lg mt-1">—</dd></div>
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Camera</dt><dd id="tCam" class="font-bold text-sm mt-1">—</dd></div>
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Đổi mặt</dt><dd id="tFlip" class="font-mono font-bold text-lg mt-1">—</dd></div>
+                            <div class="rounded-xl bg-white/10 p-3"><dt class="text-indigo-200 text-xs uppercase tracking-wider">Nhấc khối</dt><dd id="tLift" class="font-mono font-bold text-lg mt-1">—</dd></div>
+                        </dl>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 reveal">
+                        <h3 class="text-lg font-bold text-indigo-950 mb-3">Chuỗi ngày học</h3>
+                        <div class="flex items-end gap-2" id="streakBars" aria-hidden="true"></div>
+                        <p id="streakText" class="text-sm text-slate-600 mt-3">Chưa có phiên nào được lưu.</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 reveal" id="camCard">
+                        <h3 class="text-lg font-bold text-indigo-950 mb-1 flex items-center gap-2">
+                            <i data-lucide="camera" class="w-5 h-5 text-indigo-600" aria-hidden="true"></i> Báo cáo camera AI
+                        </h3>
+                        <p id="camSummary" class="text-sm text-slate-600 mb-4" aria-live="polite">Chưa có báo cáo camera. Báo cáo đến sau khi phiên học kết thúc và AI phân tích xong ảnh.</p>
+                        <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Ảnh đã chụp</dt><dd id="camCaptured" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">AI đã phân tích</dt><dd id="camAnalyzed" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Đợt gián đoạn</dt><dd id="camEpisodes" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Không rõ</dt><dd id="camUnknown" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Ảnh có điện thoại</dt><dd id="camPhone" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Nhìn chỗ khác</dt><dd id="camAway" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><dt class="text-slate-500 text-xs">Lỗi AI</dt><dd id="camFailed" class="font-mono font-bold text-slate-800 mt-1">—</dd></div>
+                        </dl>
+                        <p class="text-xs text-slate-400 mt-3">Ước lượng hành vi qua ảnh, không đo mức tập trung của não. Đơn vị: số ảnh (1 ảnh/giây).</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 reveal" id="stroopCard">
+                        <h3 class="text-lg font-bold text-indigo-950 mb-1 flex items-center gap-2">
+                            <i data-lucide="zap" class="w-5 h-5 text-indigo-600" aria-hidden="true"></i> Lịch sử Stroop
+                        </h3>
+                        <p class="text-sm text-slate-600 mb-3">Làm bài <b>trước</b> khi lật mặt học → mốc "trước phiên". Làm <b>trong giờ nghỉ / màn tổng kết</b> → "sau phiên" (cube tính thêm thành phần Δ). Game Stroop trên mặt Trắng của cube cũng được lưu ở đây (cube giữ 20 game gần nhất, tự đồng bộ khi website kết nối).</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-slate-500 uppercase"><tr><th class="py-2 pr-3">Thời điểm</th><th class="py-2 pr-3">Loại</th><th class="py-2 pr-3">Phản xạ TB</th><th class="py-2">Sai</th></tr></thead>
+                                <tbody id="stroopRows"></tbody>
+                            </table>
+                        </div>
+                        <p id="stroopEmpty" class="text-sm text-slate-400 mt-2">Chưa có lượt Stroop nào.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ PHÒNG LAB STROOP ============ -->
+        <section class="section-padding" id="stroop-test">
+            <div id="stroop-content" class="reveal reveal-focus hud bg-gradient-to-br from-[#1E1B4B] via-[#312E81] to-[#4C1D95] rounded-[3rem] p-8 md:p-16 text-center relative overflow-hidden shadow-2xl shadow-indigo-300/40">
+                <button id="fsBtn" type="button" class="absolute top-6 right-6 text-white/60 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-lg transition z-50" title="Toàn màn hình" aria-label="Chuyển phòng lab sang toàn màn hình">
+                    <i data-lucide="maximize" class="w-6 h-6" aria-hidden="true"></i>
+                </button>
+                <div class="absolute top-0 right-0 w-64 h-64 bg-violet-400/20 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none blob-drift" aria-hidden="true"></div>
+                <div class="absolute bottom-0 left-0 w-64 h-64 bg-sky-400/15 rounded-full blur-3xl -ml-10 -mb-10 pointer-events-none blob-drift-alt" aria-hidden="true"></div>
+                <div class="relative z-10 w-full max-w-4xl mx-auto">
+                    <span class="text-violet-200 font-bold tracking-widest text-xs uppercase mb-4 border border-violet-300/30 inline-block px-3 py-1 rounded-full">STEM Experiment</span>
+                    <h2 class="text-3xl md:text-5xl font-extrabold text-white mb-3">Phòng Lab: Đo Phản Xạ Thần Kinh</h2>
+                    <p class="text-indigo-200 text-sm max-w-2xl mx-auto mb-8">
+                        Bài test Stroop đo phản xạ trong <b>một nhiệm vụ cụ thể</b>, không phải đo toàn diện năng lực chú ý.
+                        Kết quả được dùng làm thành phần Δ (thay đổi phản xạ) của SSI.
+                    </p>
+                    <div class="bg-white/5 backdrop-blur-lg rounded-3xl p-8 border border-white/10 shadow-2xl">
+                        <div id="stroop-intro">
+                            <h3 class="text-2xl font-bold text-white mb-4">Bài Test Stroop</h3>
+                            <p class="text-indigo-100 mb-8 leading-relaxed">Đo lường độ trễ khi não xử lý thông tin xung đột. <br><span class="text-amber-300 font-bold">Nhiệm vụ: Chọn MÀU MỰC của chữ (Đừng đọc chữ!)</span></p>
+                            <button id="btnStroop" type="button" class="btn-jelly bg-amber-400 text-amber-950 font-bold px-12 py-5 rounded-xl text-xl shadow-lg shadow-amber-900/30 hover:bg-amber-300 border-b-4 border-amber-600 active:border-b-0">BẮT ĐẦU NGAY 🚀</button>
+                        </div>
+                        <div id="stroop-game" class="hidden">
+                            <div class="flex justify-between items-center mb-10 text-indigo-200 text-sm font-mono uppercase tracking-widest">
+                                <span>Lần thử: <span id="s-round" class="text-white font-bold">1</span>/5</span>
+                                <span id="s-timer" class="text-white font-bold text-xl">0.00s</span>
+                            </div>
+                            <div id="s-word" class="text-7xl md:text-9xl font-black mb-16 transition-all select-none drop-shadow-2xl">LOADING...</div>
+                            <div id="s-options" class="grid grid-cols-2 gap-6 max-w-xl mx-auto" role="group" aria-label="Chọn màu mực của chữ"></div>
+                            <div id="s-feedback" class="h-8 mt-6 font-bold text-xl" role="status" aria-live="polite"></div>
+                        </div>
+                        <div id="stroop-result" class="hidden">
+                            <h3 class="text-lg font-bold text-indigo-200 uppercase tracking-widest mb-2">Tốc độ trung bình</h3>
+                            <div class="text-7xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-200 to-amber-200 mb-6" id="s-final">0.00s</div>
+                            <div class="bg-white/10 p-4 rounded-xl text-indigo-50 font-medium mb-8 text-lg" id="s-eval">Đang phân tích...</div>
+                            <button id="btnStroopAgain" type="button" class="text-violet-200 font-bold hover:text-white transition underline">Thử lại bài test</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ KẾT QUẢ & SSI ============ -->
+        <section class="section-padding" id="results">
+            <div class="text-center mb-12 reveal">
+                <span class="eyebrow block mb-3">03 · Kết quả</span>
+                <h2 class="text-4xl font-extrabold text-indigo-950 mb-4 inline-flex items-center gap-3">
+                    <i data-lucide="chart-no-axes-column" class="text-indigo-600" aria-hidden="true"></i> Chỉ số Ổn định Phiên học (SSI)
+                </h2>
+                <p class="text-slate-500 max-w-3xl mx-auto text-lg">
+                    SSI là chỉ số tổng hợp <b>do nhóm xây dựng</b> từ năm thành phần đo được — không phải thang đo chuẩn hóa,
+                    không phải chẩn đoán y khoa và không phải thang xếp hạng học sinh.
+                </p>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-5 reveal">
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 md:p-8 h-full">
+                        <h3 class="text-lg font-bold text-indigo-950 mb-4">Điểm phiên gần nhất</h3>
+                        <div id="ssi-total" class="text-7xl font-extrabold text-indigo-600 mb-1">—</div>
+                        <p id="ssi-label" class="text-slate-500 font-bold mb-6">Chưa có dữ liệu phiên nào.</p>
+
+                        <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4 mb-4">
+                            <h4 class="text-sm font-bold text-slate-700 mb-1">Yếu tố kéo điểm nhiều nhất</h4>
+                            <p id="ssi-weak" class="text-sm text-slate-600">—</p>
+                        </div>
+
+                        <dl class="grid grid-cols-2 gap-3 text-sm">
+                            <div class="rounded-xl border border-slate-100 p-3"><dt class="text-slate-500 text-xs uppercase tracking-wider">Stroop trước</dt><dd id="ssiPre" class="font-bold text-slate-700 mt-1 font-mono">—</dd></div>
+                            <div class="rounded-xl border border-slate-100 p-3"><dt class="text-slate-500 text-xs uppercase tracking-wider">Stroop sau</dt><dd id="ssiPost" class="font-mono font-bold text-slate-700 mt-1">—</dd></div>
+                            <div class="rounded-xl border border-slate-100 p-3"><dt class="text-slate-500 text-xs uppercase tracking-wider">Phiên</dt><dd id="ssiMeta" class="font-bold text-slate-700 mt-1">—</dd></div>
+                            <div class="rounded-xl border border-slate-100 p-3"><dt class="text-slate-500 text-xs uppercase tracking-wider">Cube vs Web</dt><dd id="ssiCheck" class="font-bold text-slate-700 mt-1">—</dd></div>
+                        </dl>
+
+                        <button id="btnExportCsv" type="button"
+                                class="btn-jelly mt-6 w-full inline-flex items-center justify-center gap-2 bg-indigo-600 text-white font-bold px-6 py-3 rounded-xl hover:bg-indigo-700">
+                            <i data-lucide="download" class="w-5 h-5" aria-hidden="true"></i> Xuất dữ liệu thử nghiệm (CSV)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 reveal">
+                    <div class="bg-white rounded-3xl border border-indigo-100 shadow-sm p-6 md:p-8">
+                        <h3 class="text-lg font-bold text-indigo-950 mb-1">Phân rã điểm SSI</h3>
+                        <p class="text-sm text-slate-500 mb-6">Mỗi thanh là điểm đóng góp của một thành phần (điểm tối đa × trọng số).</p>
+
+                        <div id="ssiChart" class="space-y-4" role="img" aria-label="Biểu đồ phân rã điểm SSI theo năm thành phần">
+                            <p class="text-sm text-slate-400">Chưa có dữ liệu để vẽ biểu đồ.</p>
+                        </div>
+
+                        <!-- Bảng thay thế cho trình đọc màn hình -->
+                        <details class="mt-6">
+                            <summary class="cursor-pointer text-sm font-bold text-indigo-700 hover:text-indigo-900">Xem dưới dạng bảng (cho trình đọc màn hình)</summary>
+                            <div class="overflow-x-auto mt-3">
+                                <table class="w-full text-sm border-collapse min-w-[420px]">
+                                    <caption class="sr-only">Bảng thành phần SSI, trọng số và điểm đóng góp</caption>
+                                    <thead>
+                                        <tr class="text-left text-slate-500 text-xs uppercase tracking-wider">
+                                            <th scope="col" class="py-2 pr-4">Thành phần</th>
+                                            <th scope="col" class="py-2 pr-4">Trọng số</th>
+                                            <th scope="col" class="py-2 pr-4">Điểm chuẩn hóa</th>
+                                            <th scope="col" class="py-2">Đóng góp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ssiTable" class="text-slate-600"></tbody>
+                                </table>
+                            </div>
+                        </details>
+
+                        <div class="mt-8 pt-6 border-t border-slate-100">
+                            <h3 class="text-lg font-bold text-indigo-950 mb-4">Lịch sử phiên</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm border-collapse min-w-[560px]">
+                                    <caption class="sr-only">Lịch sử các phiên học đã lưu</caption>
+                                    <thead>
+                                        <tr class="text-left text-slate-500 text-xs uppercase tracking-wider">
+                                            <th scope="col" class="py-2 pr-4">Thời điểm</th>
+                                            <th scope="col" class="py-2 pr-4">Chế độ</th>
+                                            <th scope="col" class="py-2 pr-4">Kết thúc</th>
+                                            <th scope="col" class="py-2 pr-4">Đổi mặt</th>
+                                            <th scope="col" class="py-2">SSI</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="historyRows" class="text-slate-600"></tbody>
+                                </table>
+                            </div>
+                            <p id="historyEmpty" class="text-sm text-slate-400 mt-3">Chưa có lịch sử. Hoàn tất một phiên FocusCube để dữ liệu xuất hiện ở đây.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ ÂM NỀN HỖ TRỢ ============ -->
+        <section class="section-padding" id="audio-station">
+            <div class="bg-gradient-to-r from-violet-600 to-indigo-600 rounded-[2.5rem] p-10 md:p-12 text-white shadow-2xl shadow-violet-200 relative overflow-hidden reveal">
+                <div class="absolute top-0 right-0 w-72 h-72 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none blob-drift-alt" aria-hidden="true"></div>
+                <div class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-10">
+                    <div class="text-left max-w-lg">
+                        <span class="eyebrow block mb-3" style="color:rgba(255,255,255,.8);">04 · Âm thanh</span>
+                        <h2 class="text-3xl font-extrabold mb-4 flex items-center gap-3"><i data-lucide="headphones" class="w-8 h-8" aria-hidden="true"></i> Âm nền hỗ trợ tập trung</h2>
+                        <p class="text-indigo-100 mb-4 text-lg">Nền âm thanh đều (mưa, trà, tiếng trắng) giúp giảm nhiễu âm thanh nền trong phòng.</p>
+                        <p class="text-indigo-200/80 text-sm">Lưu ý: hiệu quả của âm nền phụ thuộc cá nhân và chưa có bằng chứng mạnh rằng âm nền "kích hoạt sóng não". Đây là công cụ hỗ trợ, không phải liệu pháp.</p>
+                        <div class="flex flex-wrap gap-2 mt-4">
+                            <span class="px-3 py-1 bg-white/15 rounded-full text-xs font-bold uppercase tracking-wider">Alpha (8–14 Hz)</span>
+                            <span class="px-3 py-1 bg-white/15 rounded-full text-xs font-bold uppercase tracking-wider">Focus</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full md:w-auto">
+                        <button type="button" data-audio="alpha" class="audio-btn group bg-white/10 hover:bg-white/20 border border-white/20 p-6 rounded-2xl text-center transition duration-300 flex flex-col items-center justify-center gap-3 h-40 w-full sm:w-32" aria-pressed="false">
+                            <div id="icon-alpha" class="w-12 h-12 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition duration-300"><i data-lucide="play" class="w-5 h-5 fill-current" aria-hidden="true"></i></div>
+                            <span class="font-bold text-sm">Sóng Alpha</span>
+                            <div class="flex gap-1 h-2 items-end justify-center w-full opacity-50" id="visual-alpha" aria-hidden="true"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+                            <audio id="audio-alpha" src="alpha.mp3" loop preload="none"></audio>
+                        </button>
+                        <button type="button" data-audio="rain" class="audio-btn group bg-white/10 hover:bg-white/20 border border-white/20 p-6 rounded-2xl text-center transition duration-300 flex flex-col items-center justify-center gap-3 h-40 w-full sm:w-32" aria-pressed="false">
+                            <div id="icon-rain" class="w-12 h-12 bg-sky-500 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition duration-300"><i data-lucide="cloud-rain" class="w-5 h-5" aria-hidden="true"></i></div>
+                            <span class="font-bold text-sm">Mưa Rơi</span>
+                            <div class="flex gap-1 h-2 items-end justify-center w-full opacity-50" id="visual-rain" aria-hidden="true"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+                            <audio id="audio-rain" src="rain.mp3" loop preload="none"></audio>
+                        </button>
+                        <button type="button" data-audio="focus" class="audio-btn group bg-white/10 hover:bg-white/20 border border-white/20 p-6 rounded-2xl text-center transition duration-300 flex flex-col items-center justify-center gap-3 h-40 w-full sm:w-32" aria-pressed="false">
+                            <div id="icon-focus" class="w-12 h-12 bg-amber-500 rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition duration-300"><i data-lucide="zap" class="w-5 h-5 fill-current" aria-hidden="true"></i></div>
+                            <span class="font-bold text-sm">Tập Trung</span>
+                            <div class="flex gap-1 h-2 items-end justify-center w-full opacity-50" id="visual-focus" aria-hidden="true"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+                            <audio id="audio-focus" src="focus.mp3" loop preload="none"></audio>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ NGHIÊN CỨU ============ -->
+        <section class="section-padding" id="research">
+            <div class="bg-white border border-indigo-100 rounded-[2.5rem] p-8 md:p-12 shadow-sm reveal">
+                <div class="grid md:grid-cols-2 gap-12">
+                    <div>
+                        <span class="eyebrow block mb-3">05 · Nguồn tham khảo</span>
+                        <h2 class="text-3xl font-extrabold text-indigo-950 mb-6 flex items-center gap-3"><i data-lucide="flask-conical" class="w-6 h-6 text-indigo-600" aria-hidden="true"></i> Nghiên cứu &amp; Báo chí</h2>
+                        <div class="space-y-4">
+                            <div class="p-6 rounded-2xl border border-indigo-100 border-l-4 border-l-indigo-500 bg-gradient-to-r from-indigo-50 to-white hover-card group">
+                                <h3 class="text-lg font-bold mb-2 text-indigo-950 group-hover:text-indigo-700 transition">National Geographic: Brain Rot</h3>
+                                <p class="text-slate-500 mb-3 text-sm">Bài báo về mối lo ngại sức khoẻ tâm thần khi tiêu thụ nội dung chất lượng thấp trên mạng xã hội.</p>
+                                <a href="https://www.nationalgeographic.com/health/article/brain-rot-decay-preservation-archaeology" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-bold text-sm hover:underline inline-flex items-center gap-1">Đọc bài báo gốc <i data-lucide="external-link" class="w-3 h-3" aria-hidden="true"></i></a>
+                            </div>
+                            <div class="p-6 rounded-2xl border border-violet-100 border-l-4 border-l-violet-500 bg-gradient-to-r from-violet-50 to-white hover-card group">
+                                <h3 class="text-lg font-bold mb-2 text-indigo-950 group-hover:text-violet-700 transition">SSRN — preprints về sức khoẻ tâm thần &amp; thiết bị số</h3>
+                                <p class="text-slate-500 mb-3 text-sm">Kho preprint mở, cần đọc kèm phản biện. Không dùng làm bằng chứng cho tuyên bố định lượng.</p>
+                                <a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5400111" target="_blank" rel="noopener noreferrer" class="text-violet-600 font-bold text-sm hover:underline inline-flex items-center gap-1">Xem tài liệu gốc <i data-lucide="external-link" class="w-3 h-3" aria-hidden="true"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="eyebrow block mb-3" style="color:#7C3AED;">Lưu ý phương pháp</span>
+                        <h2 class="text-3xl font-extrabold text-indigo-950 mb-6 flex items-center gap-3"><i data-lucide="quote" class="w-6 h-6 text-violet-600" aria-hidden="true"></i> Điều FocusCube không nói</h2>
+                        <div class="bg-gradient-to-br from-indigo-600 to-violet-600 p-8 rounded-[2rem] text-white shadow-xl shadow-indigo-200 relative overflow-hidden">
+                            <i data-lucide="quote" class="absolute top-6 right-6 text-white/15 w-16 h-16" aria-hidden="true"></i>
+                            <ul class="mb-6 relative z-10 pt-2 leading-relaxed text-lg text-indigo-50 space-y-3 list-disc pl-5">
+                                <li>Không đo EEG, không đo "sóng não".</li>
+                                <li>Không chẩn đoán ADHD hay rối loạn chú ý.</li>
+                                <li>Không so sánh SSI giữa hai học sinh khác nhau, và không dùng để xếp hạng.</li>
+                                <li>Không so sánh SSI giữa phiên 25 phút và phiên 45 phút (ngưỡng khác nhau).</li>
+                            </ul>
+                            <p class="relative z-10 text-sm text-indigo-200">
+                                SSI là <b>chỉ số cá nhân</b> để theo dõi xu hướng của chính bạn. Mọi trích dẫn định lượng
+                                trên website đều phải ghi rõ nguồn và cỡ mẫu.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ KẾ HOẠCH 7 NGÀY ============ -->
+        <section class="section-padding" id="solutions">
+            <div class="hud bg-gradient-to-r from-indigo-600 to-violet-600 rounded-[2.5rem] p-10 md:p-16 text-center text-white relative overflow-hidden shadow-2xl shadow-indigo-200 reveal">
+                <div class="absolute top-0 right-0 w-80 h-80 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl blob-drift pointer-events-none" aria-hidden="true"></div>
+                <h2 class="text-3xl md:text-4xl font-extrabold mb-6 relative z-10">Kế Hoạch Hành Động 7 Ngày</h2>
+                <p class="mb-10 text-indigo-50 relative z-10 max-w-xl mx-auto text-lg">Đo trước, đo lại sau — mỗi tuần một vòng, ghi vào nhật ký thử nghiệm.</p>
+                <a href="Ke_hoach_7_ngay_giai_cuu_nao.docx" class="inline-flex items-center gap-3 bg-white text-indigo-700 font-bold px-10 py-5 rounded-2xl hover:bg-indigo-50 shadow-lg btn-jelly relative z-10 text-lg">
+                    <i data-lucide="download-cloud" class="w-6 h-6" aria-hidden="true"></i> Tải Phác Đồ 7 Ngày (Word)
+                </a>
+            </div>
+        </section>
+
+        <!-- ============ FOOTER ============ -->
+        <footer class="bg-white/70 border-t border-indigo-100 text-slate-600 py-16" id="contact">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="grid md:grid-cols-2 gap-12 border-b border-indigo-100 pb-12">
+                    <div>
+                        <div class="flex items-center gap-2 mb-6">
+                            <i data-lucide="box" class="w-8 h-8 text-indigo-600" aria-hidden="true"></i>
+                            <span class="font-bold text-2xl text-indigo-950 tracking-tight">FOCUSCUBE</span>
+                        </div>
+                        <p class="text-slate-500 mb-6 max-w-sm">
+                            U-Invent 9 · Cuộc thi Sáng tạo KHCN dành cho học sinh THPT toàn quốc lần thứ 9 (VNUK).<br>
+                            Học sinh thực hiện: <b class="text-indigo-950">Đinh Quang Đại (Lớp 10/7)</b>
+                        </p>
+                    </div>
+                    <div class="bg-gradient-to-br from-indigo-50 to-violet-50 p-8 rounded-3xl border border-indigo-100">
+                        <h4 class="text-indigo-950 font-bold text-lg mb-2">Đăng ký nhận tài liệu mới</h4>
+                        <p class="text-sm text-slate-500 mb-4">Nhận các bài viết về phương pháp học tập Deep Work hàng tuần.</p>
+                        <form id="newsletterForm" class="flex flex-col sm:flex-row gap-3" novalidate>
+                            <div class="flex-1">
+                                <label for="emailInput" class="sr-only">Địa chỉ email của bạn</label>
+                                <input id="emailInput" type="email" name="email" placeholder="Địa chỉ email của bạn..." class="w-full px-4 py-3 rounded-xl bg-white border border-indigo-200 text-slate-700 placeholder:text-slate-400 focus:outline-none transition" required>
+                            </div>
+                            <button type="submit" class="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 btn-jelly">Đăng ký</button>
+                        </form>
+                        <p id="newsletterMsg" class="text-sm mt-3" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+                <div class="mt-8 text-center text-xs text-slate-400">© 2026 FocusCube · Attention Metrics Lab. All rights reserved.</div>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        /* =========================================================
+           0. TIỆN ÍCH CHUNG
+           ========================================================= */
+        const $  = (sel, root) => (root || document).querySelector(sel);
+        const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+        function safe(fn, fallback) {
+            try { return fn(); } catch (e) { console.warn('[FocusCube]', e); return fallback; }
+        }
+
+        // Batching icon rendering: chỉ quét 1 lần / frame thay vì gọi createIcons liên tục.
+        let iconQueued = false;
+        function refreshIcons() {
+            if (iconQueued) return;
+            iconQueued = true;
+            requestAnimationFrame(() => {
+                iconQueued = false;
+                try { if (window.lucide) lucide.createIcons(); } catch (e) { /* ignore */ }
+            });
+        }
+
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+        const fmtClock = (sec) => {
+            sec = Math.max(0, Math.round(sec || 0));
+            const m = Math.floor(sec / 60), s = sec % 60;
+            return m + ':' + String(s).padStart(2, '0');
+        };
+        const fmtDateTime = (iso) => {
+            try {
+                return new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+            } catch (e) { return iso; }
+        };
+
+        refreshIcons();
+
+        /* =========================================================
+           1. MENU DI ĐỘNG (a11y: aria-expanded, Escape, focus)
+           ========================================================= */
+        const menuBtn = $('#mobileMenuBtn');
+        const mobileMenu = $('#mobileMenu');
+        function setMenu(open) {
+            mobileMenu.classList.toggle('hidden', !open);
+            menuBtn.setAttribute('aria-expanded', String(open));
+            menuBtn.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+        }
+        menuBtn.addEventListener('click', () => setMenu(mobileMenu.classList.contains('hidden')));
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !mobileMenu.classList.contains('hidden')) {
+                setMenu(false);
+                menuBtn.focus();
+            }
+        });
+
+        /* =========================================================
+           2. SMOOTH SCROLL + REVEAL (IntersectionObserver, không quét DOM mỗi lần scroll)
+           ========================================================= */
+        $$('.smooth-link').forEach((anchor) => {
+            anchor.addEventListener('click', (e) => {
+                const href = anchor.getAttribute('href');
+                if (!href || !href.startsWith('#') || href === '#') return;
+                const target = document.querySelector(href);
+                if (!target) return;
+                e.preventDefault();
+                const top = target.getBoundingClientRect().top + window.pageYOffset - 80;
+                window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+                setMenu(false);
+                // Di chuyển focus để người dùng bàn phím không bị "mất" vị trí.
+                target.setAttribute('tabindex', '-1');
+                target.focus({ preventScroll: true });
+            });
+        });
+
+        function prefersReducedMotion() {
+            return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
+
+        if ('IntersectionObserver' in window) {
+            const io = new IntersectionObserver((entries) => {
+                entries.forEach((en) => {
+                    if (en.isIntersecting) { en.target.classList.add('active'); io.unobserve(en.target); }
+                });
+            }, { rootMargin: '0px 0px -120px 0px' });
+            $$('.reveal').forEach((el) => io.observe(el));
+        } else {
+            $$('.reveal').forEach((el) => el.classList.add('active'));
+        }
+
+        const progressBar = $('#scroll-progress');
+        let ticking = false;
+        const onScroll = () => {
+            const max = document.documentElement.scrollHeight - window.innerHeight;
+            progressBar.style.transform = 'scaleX(' + (max > 0 ? window.pageYOffset / max : 0) + ')';
+            ticking = false;
+        };
+        window.addEventListener('scroll', () => {
+            if (!ticking) { requestAnimationFrame(onScroll); ticking = true; }
+        }, { passive: true });
+        onScroll();
+
+        /* =========================================================
+           3. AUDIO
+           ========================================================= */
+        const audioBtns = $$('.audio-btn');
+        function stopAudio(btn) {
+            const audio = $('audio', btn);
+            if (audio) { audio.pause(); audio.currentTime = 0; }
+            const icon = $('div[id^="icon-"]', btn);
+            const visual = $('div[id^="visual-"]', btn);
+            if (icon) icon.innerHTML = '<i data-lucide="play" class="w-5 h-5 fill-current" aria-hidden="true"></i>';
+            if (visual) visual.classList.remove('playing');
+            btn.classList.remove('bg-white/30', 'border-white/50');
+            btn.setAttribute('aria-pressed', 'false');
+        }
+        audioBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const audio = $('audio', btn);
+                if (!audio) return;
+                const wasPaused = audio.paused;
+                audioBtns.forEach((b) => { if (b !== btn) stopAudio(b); });
+                if (wasPaused) {
+                    audio.play().then(() => {
+                        const icon = $('div[id^="icon-"]', btn);
+                        const visual = $('div[id^="visual-"]', btn);
+                        if (icon) icon.innerHTML = '<i data-lucide="pause" class="w-5 h-5 fill-current" aria-hidden="true"></i>';
+                        if (visual) visual.classList.add('playing');
+                        btn.classList.add('bg-white/30', 'border-white/50');
+                        btn.setAttribute('aria-pressed', 'true');
+                        refreshIcons();
+                    }).catch(() => {
+                        setConnBanner('Không phát được tệp âm thanh. Kiểm tra lại tệp "alpha.mp3" / "rain.mp3" / "focus.mp3" trong thư mục.', 'warn');
+                    });
+                } else {
+                    stopAudio(btn);
+                }
+            });
+        });
+
+        /* =========================================================
+           4. STROOP TEST (a11y: role=status, nút thật, phím Enter/Space)
+           ========================================================= */
+        const s_colors = [
+            { n: 'ĐỎ',    v: 'red',    c: 'text-red-500' },
+            { n: 'XANH',   v: 'green',  c: 'text-green-500' },
+            { n: 'VÀNG',   v: 'yellow', c: 'text-yellow-500' },
+            { n: 'TÍM',    v: 'purple', c: 'text-purple-500' }
+        ];
+        let s_round = 0, s_max = 5, s_start = 0, s_total = 0, s_cur = null;
+        let isChecking = false, timerInterval = null;
+        let stroopPreRt = 0, stroopPostRt = 0, stroopPostErr = 0;
+
+        const elStroopIntro = $('#stroop-intro'), elStroopGame = $('#stroop-game'), elStroopResult = $('#stroop-result');
+        const elSWord = $('#s-word'), elSOptions = $('#s-options'), elSFeedback = $('#s-feedback');
+
+        function startStroop() {
+            elStroopIntro.classList.add('hidden');
+            elStroopGame.classList.remove('hidden');
+            elStroopResult.classList.add('hidden');
+            s_round = 0; s_total = 0;
+            nextStroop();
+        }
+        function updateTimer() {
+            const el = $('#s-timer');
+            if (el) el.innerText = ((Date.now() - s_start) / 1000).toFixed(2) + 's';
+        }
+        function nextStroop() {
+            if (s_round >= s_max) { endStroop(); return; }
+            s_round++;
+            $('#s-round').innerText = s_round;
+
+            const t = s_colors[Math.floor(Math.random() * s_colors.length)];
+            s_cur = s_colors[Math.floor(Math.random() * s_colors.length)];
+
+            elSWord.innerText = t.n;
+            elSWord.className = 'text-7xl md:text-9xl font-black mb-16 transition-all select-none drop-shadow-2xl ' + s_cur.c;
+
+            elSOptions.innerHTML = '';
+            const shuffled = [...s_colors].sort(() => 0.5 - Math.random());
+            shuffled.forEach((x) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'py-5 text-xl border-2 border-gray-200 rounded-xl font-bold hover:bg-slate-50 transition text-slate-700 active:scale-95';
+                b.innerText = x.n;
+                b.setAttribute('aria-label', 'Màu ' + x.n);
+                b.addEventListener('click', () => checkStroop(x.v, b));
+                elSOptions.appendChild(b);
+            });
+            // Focus nút đầu để bàn phím dùng được ngay (Enter/Space hoạt động mặc định).
+            const first = elSOptions.querySelector('button');
+            if (first) first.focus();
+
+            s_start = Date.now();
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 50);
+        }
+        function checkStroop(v, btn) {
+            if (isChecking) return;
+            isChecking = true;
+            if (timerInterval) clearInterval(timerInterval);
+
+            const t = (Date.now() - s_start) / 1000;
+            if (v === s_cur.v) {
+                s_total += t;
+                btn.classList.add('correct-flash');
+                elSFeedback.innerHTML = "<span class='text-green-400 flex justify-center items-center gap-2 text-xl'><i data-lucide='check' aria-hidden='true'></i> CHÍNH XÁC!</span>";
+            } else {
+                s_total += (t + 2);
+                btn.classList.add('shake', 'border-red-500', 'text-red-500');
+                elSFeedback.innerHTML = "<span class='text-red-400 flex justify-center items-center gap-2 text-xl'><i data-lucide='x' aria-hidden='true'></i> SAI RỒI! (+2s)</span>";
+            }
+            refreshIcons();
+
+            setTimeout(() => {
+                elSFeedback.innerHTML = '';
+                isChecking = false;
+                nextStroop();
+            }, 800);
+        }
+        function endStroop() {
+            if (timerInterval) clearInterval(timerInterval);
+            elStroopGame.classList.add('hidden');
+            elStroopResult.classList.remove('hidden');
+            const avg = (s_total / s_max);
+            $('#s-final').innerText = avg.toFixed(2) + 's';
+            $('#s-eval').innerText = avg < 1.5
+                ? 'Phản xạ nhanh trong nhiệm vụ này. Hãy thử lại ở phiên khác để xem độ ổn định.'
+                : 'Phản xạ chậm hơn trong nhiệm vụ này — đây là một tín hiệu để rèn, không phải để phán xét.';
+            const rtMs = Math.round(avg * 1000), errs = s_postErrCount || 0;
+            const app = window.FocusCubeApp;
+            const st = app && app.lastState;
+            const linked = !!(app && Transport.write);
+            let kind, note;
+            // "Sau phiên": trong giờ nghỉ / màn tổng kết, hoặc tối đa 30 phút sau khi phiên kết thúc
+            // (kể cả khi đã lật cube sang mặt khác), miễn là chưa bắt đầu phiên mới.
+            let lastEnd = 0; try { lastEnd = +localStorage.getItem(KEY_LAST_END) || 0; } catch (e) {}
+            const inNewSession = st && [1, 2, 3, 4].includes(st.ph);
+            const afterSession = linked && st && (st.ph === 5 || st.ph === 6 || (!inNewSession && Date.now() - lastEnd < 30 * 60000));
+            if (afterSession) {
+                if (st.mode === 4) Transport.write('STROOP_SHOW ' + rtMs + ' ' + errs).catch(() => {});
+                kind = 'post'; stroopPostRt = rtMs; stroopPostErr = errs;
+                app.onStroopResult(rtMs, errs);
+                note = 'Đã lưu vào TỔNG KẾT phiên vừa rồi (Stroop sau phiên). Có bài trước phiên thì SSI có thêm thành phần Δ.';
+            } else if (linked && st && st.mode === 4) {
+                kind = 'free';
+                Transport.write('STROOP_SHOW ' + rtMs + ' ' + errs).catch(() => {});
+                note = 'Đã lưu và hiện kết quả lên màn hình cube.';
+            } else {
+                kind = 'pre'; stroopPreRt = rtMs;   // gửi cho cube khi phiên bắt đầu (pha 1–3)
+                note = linked ? 'Đã lưu làm mốc TRƯỚC phiên — sẽ gửi cho cube khi bạn lật mặt học.' :
+                    'Đã lưu làm mốc TRƯỚC phiên. Kết nối cube rồi lật mặt học để dùng mốc này.';
+            }
+            saveStroopEntry({ at: Date.now(), kind: kind, rtMs: rtMs, errors: errs, source: 'web' });
+            $('#s-eval').innerText += ' ' + note;
+        }
+        let s_postErrCount = 0;
+        // đếm lỗi trong lượt chơi vừa rồi
+        const _origCheck = checkStroop;
+        checkStroop = function (v, btn) { if (v !== s_cur.v) s_postErrCount++; _origCheck(v, btn); };
+
+        $('#btnStroop').addEventListener('click', () => { s_postErrCount = 0; startStroop(); });
+        $('#btnStroopAgain').addEventListener('click', () => {
+            elStroopResult.classList.add('hidden');
+            elStroopIntro.classList.remove('hidden');
+        });
+        $('#fsBtn').addEventListener('click', () => {
+            const e = $('#stroop-content');
+            if (!document.fullscreenElement) {
+                if (e.requestFullscreen) e.requestFullscreen().catch(() => setConnBanner('Trình duyệt từ chối chế độ toàn màn hình.', 'warn'));
+                else setConnBanner('Trình duyệt này không hỗ trợ toàn màn hình.', 'warn');
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        /* =========================================================
+           5. QUIZ
+           ========================================================= */
+        const q_data = [
+            { q: 'Bạn lướt TikTok/Shorts bao lâu một ngày?', o: ['< 30 phút (1đ)', '1 - 2 tiếng (2đ)', '> 3 tiếng (4đ)'], s: [1, 2, 4] },
+            { q: 'Bạn có hay cầm điện thoại khi đang học?', o: ['Không bao giờ (1đ)', 'Thỉnh thoảng (2đ)', 'Thường xuyên (4đ)'], s: [1, 2, 4] },
+            { q: 'Cảm giác khi quên điện thoại ở nhà?', o: ['Bình thường (1đ)', 'Hơi khó chịu (2đ)', 'Hoảng loạn (4đ)'], s: [1, 2, 4] },
+            { q: 'Khả năng đọc hết một cuốn sách?', o: ['Dễ dàng (1đ)', 'Cố gắng lắm (2đ)', 'Không thể (4đ)'], s: [1, 2, 4] },
+            { q: 'Bạn có hay dùng tiếng lóng mạng xã hội?', o: ['Hiếm khi (1đ)', 'Với bạn bè (2đ)', 'Luôn luôn (4đ)'], s: [1, 2, 4] }
+        ];
+        let q_idx = 0, q_score = 0;
+        const quizContainer = $('#quizContainer');
+
+        $('#startQuizBtn').addEventListener('click', () => {
+            $('#startQuizBtn').classList.add('hidden');
+            quizContainer.classList.remove('hidden');
+            $('#q-play').classList.remove('hidden');
+            $('#q-result').classList.add('hidden');
+            q_idx = 0; q_score = 0;
+            loadQuiz();
+        });
+        $('#quizCloseBtn').addEventListener('click', () => {
+            quizContainer.classList.add('hidden');
+            $('#startQuizBtn').classList.remove('hidden');
+            $('#startQuizBtn').focus();
+        });
+        function loadQuiz() {
+            if (q_idx >= q_data.length) {
+                $('#q-play').classList.add('hidden');
+                $('#q-result').classList.remove('hidden');
+                $('#q-score').innerText = q_score + '/20';
+                let advice = '';
+                if (q_score <= 8) advice = 'Bạn kiểm soát khá tốt! Hãy duy trì nhé. 👍';
+                else if (q_score <= 14) advice = 'Cảnh báo nhẹ! Bạn nên bớt dùng điện thoại lại. ⚠️';
+                else advice = 'Có dấu hiệu gián đoạn nhiều — thử dùng FocusCube để đo và theo dõi nhé. 🚨';
+                $('#q-msg').innerText = advice;
+                return;
+            }
+            const q = q_data[q_idx];
+            $('#q-question').innerText = 'Câu ' + (q_idx + 1) + ': ' + q.q;
+            $('#q-progress').style.width = ((q_idx / q_data.length) * 100) + '%';
+            $('#q-progress').setAttribute('aria-valuenow', String(q_idx));
+            $('#q-progress-text').innerText = 'Câu ' + (q_idx + 1) + '/' + q_data.length;
+
+            const div = $('#q-options');
+            div.innerHTML = '';
+            q.o.forEach((t, i) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left p-4 border rounded-xl hover:bg-indigo-50 transition font-medium text-slate-700 mb-2';
+                btn.innerText = t;
+                btn.addEventListener('click', () => { q_score += q.s[i]; q_idx++; loadQuiz(); });
+                div.appendChild(btn);
+            });
+            const first = div.querySelector('button');
+            if (first) first.focus();
+        }
+
+        /* =========================================================
+           6. FOCUSCUBE — kết nối: Wi-Fi qua camera
+           ========================================================= */
+        const connBanner = $('#conn-banner');
+        function setConnBanner(msg, kind) {
+            connBanner.textContent = msg;
+            connBanner.className = 'mb-5 rounded-2xl px-4 py-3 text-sm font-medium border ' +
+                (kind === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800'
+                 : kind === 'warn'  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                 : kind === 'ok'    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                 : 'border-indigo-100 bg-indigo-50/60 text-indigo-900');
+        }
+
+        const FACES = {
+            0: { key: 'screen', name: 'Màn hình',  mode: 'RESULTS',  min: 0,  note: 'Xem kết quả & lịch sử',      cls: 'fc-screen', rot: 'rotateX(0deg)' },
+            1: { key: 'black',  name: 'Đen',       mode: 'OFF',      min: 0,  note: 'Tắt',                       cls: 'fc-black',  rot: 'rotateX(180deg)' },
+            2: { key: 'red',    name: 'Đỏ',        mode: 'POMODORO', min: 25, note: 'Pomodoro 25 phút + nghỉ 5', cls: 'fc-red',    rot: 'rotateX(90deg)' },
+            3: { key: 'blue',   name: 'Xanh dương',mode: 'DEEPWORK', min: 45, note: 'Deep Work 45 phút + nghỉ 10', cls: 'fc-blue', rot: 'rotateY(-90deg)' },
+            4: { key: 'white',  name: 'Trắng',     mode: 'STROOP',   min: 0,  note: 'Game phản xạ Stroop',       cls: 'fc-white',  rot: 'rotateY(90deg)' },
+            5: { key: 'yellow', name: 'Vàng',      mode: 'CHECK15',  min: 15, note: 'Kiểm tra 15 phút, xem kết quả ngay', cls: 'fc-yellow', rot: 'rotateX(-90deg)' }
+        };
+
+        // Bảng chế độ (render 1 lần)
+        const faceTable = $('#faceTable');
+        Object.keys(FACES).forEach((code) => {
+            const f = FACES[code];
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<th scope="row" class="py-2 pr-4 font-bold text-slate-700">' + f.name + '</th>' +
+                           '<td class="py-2 pr-4 font-mono text-xs">' + f.mode + '</td>' +
+                           '<td class="py-2 pr-4">' + (f.min ? f.min + ' phút' : '—') + '</td>' +
+                           '<td class="py-2 text-xs">' + f.note + '</td>';
+            faceTable.appendChild(tr);
+        });
+
+        const cubeScene = $('#cubeScene');
+        function applyFace(code) {
+            const f = FACES[code];
+            if (!f) {
+                cubeScene.style.transform = 'rotateX(-18deg) rotateY(-28deg)';
+                $('#faceLabel').textContent = 'Cube đang được cầm / nằm nghiêng — mặt hướng lên chưa xác định.';
+                $('#cubeStage').setAttribute('aria-label', 'Mô phỏng khối FocusCube, mặt đang hướng lên chưa xác định');
+                return;
+            }
+            cubeScene.style.transform = f.rot;
+            $('#faceLabel').textContent = 'Mặt hướng lên: ' + f.name + ' · Chế độ ' + f.mode;
+            $('#cubeStage').setAttribute('aria-label', 'Mô phỏng khối FocusCube. Mặt đang hướng lên: ' + f.name + ', chế độ ' + f.mode);
+        }
+        applyFace(-1);
+
+        /* ---- Kết nối Wi-Fi: website ⇄ camera (HTTP) ⇄ cube (ESP-NOW). Không cần cáp, không cần Bluetooth. ---- */
+        const Transport = { kind: null, write: null };
+        let lastHello = null;
+
+        function handleLine(line) {
+            const raw = line.trim();
+            if (!raw || raw[0] !== '{') return;   // bỏ qua dòng '#' và dòng hỏng
+            let msg;
+            try { msg = JSON.parse(raw); }
+            catch (e) { console.warn('[FocusCube] JSON lỗi:', raw); return; }
+            if (!msg || typeof msg !== 'object') return;
+            try { FocusCubeApp.onMessage(msg); }
+            catch (e) { console.error('[FocusCube] lỗi xử lý message:', e); }
+        }
+
+        const KEY_CAM_ADDR = 'focuscube.cameraUrl';
+        // Trang mở từ chính camera (http://focuscube.local hoặc http://IP) → dùng luôn địa chỉ đó.
+        const servedByCamera = location.protocol === 'http:' && !['localhost', '127.0.0.1', ''].includes(location.hostname);
+        let wifiBase = '', wifiOn = false, wifiSince = 0, wifiBoot = null, wifiCubeSeen = false, wifiFailures = 0;
+        let helloTimer = null;
+
+        function cameraBase() {
+            if (servedByCamera) return location.origin;
+            let v = ($('#camAddr').value || '').trim() || 'http://focuscube.local';
+            if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+            return v.replace(/\/+$/, '');
+        }
+        async function wifiWrite(cmd) {
+            const r = await fetch(wifiBase + '/api/cmd', { method: 'POST', body: cmd, headers: { 'Content-Type': 'text/plain' }, cache: 'no-store' });
+            if (!r.ok) throw new Error(r.status === 503 ? 'camera chưa thấy cube' : 'HTTP ' + r.status);
+        }
+        // Đồng hồ máy này → cube (cube cũng tự lấy giờ NTP từ camera).
+        function sendClock() {
+            if (Transport.write) Transport.write('TIME ' + Math.floor(Date.now() / 1000)).catch(() => {});
+        }
+        // Gửi PING tới khi cube trả "hello" (tối đa 4 lần, mỗi 1,5 s).
+        function waitForHello() {
+            let tries = 0;
+            clearInterval(helloTimer);
+            lastHello = null;
+            helloTimer = setInterval(() => {
+                if (lastHello || !Transport.write) { clearInterval(helloTimer); return; }
+                if (++tries > 4) {
+                    clearInterval(helloTimer);
+                    setConnBanner('Camera đã kết nối nhưng cube chưa trả lời. Kiểm tra cube đã bật và đang chạy firmware mới (cùng phiên bản với camera).', 'warn');
+                    return;
+                }
+                Transport.write('PING').catch(() => {});
+            }, 1500);
+        }
+        async function greetCube() {
+            await wifiWrite('PING').catch(() => {});
+            sendClock();
+            waitForHello();
+        }
+        // Một lần hỏi camera: "#next N boot B cube 0/1" rồi các dòng JSON mới.
+        async function pollOnce() {
+            const ctl = new AbortController();
+            const timer = setTimeout(() => ctl.abort(), 4000);
+            try {
+                const r = await fetch(wifiBase + '/api/poll?since=' + wifiSince, { cache: 'no-store', signal: ctl.signal });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const lines = (await r.text()).split('\n');
+                const m = (lines.shift() || '').match(/^#next (\d+) boot (\d+) cube (\d)/);
+                if (!m) throw new Error('Địa chỉ này không phải camera FocusCube');
+                wifiBoot = m[2];
+                wifiSince = parseInt(m[1], 10);
+                lines.forEach(handleLine);
+                return m[3] === '1';
+            } finally { clearTimeout(timer); }
+        }
+        async function wifiLoop() {
+            while (wifiOn) {
+                try {
+                    const cube = await pollOnce();
+                    if (wifiFailures >= 3) setConnBanner('Đã kết nối lại camera.', 'ok');
+                    wifiFailures = 0;
+                    if (cube && !wifiCubeSeen) { wifiCubeSeen = true; greetCube(); }
+                    else if (!cube && wifiCubeSeen) {
+                        wifiCubeSeen = false;
+                        setConnBanner('Camera vẫn kết nối nhưng mất liên lạc với cube. Bật cube và để gần camera — sẽ tự nối lại.', 'warn');
+                    }
+                } catch (e) {
+                    if (++wifiFailures === 3) setConnBanner('Mất kết nối camera (' + wifiBase + '). Kiểm tra máy này và camera cùng vào Wi-Fi "migel". Đang thử lại…', 'error');
+                }
+                await new Promise((res) => setTimeout(res, wifiFailures ? 1500 : 500));
+            }
+        }
+        async function connectWifi() {
+            if (wifiOn) await disconnectAll(true);
+            wifiBase = cameraBase();
+            if (location.protocol === 'https:' && /^http:/i.test(wifiBase)) {
+                setConnBanner('Trang đang mở bằng https:// nên trình duyệt chặn kết nối tới camera. Hãy mở thẳng địa chỉ camera: ' + wifiBase, 'error');
+                return;
+            }
+            if (!servedByCamera) { try { localStorage.setItem(KEY_CAM_ADDR, $('#camAddr').value.trim()); } catch (e) {} }
+            setConnBanner('Đang kết nối camera ' + wifiBase + '…', 'warn');
+            wifiSince = 0; wifiBoot = null; wifiCubeSeen = false; wifiFailures = 0;
+            try {
+                const cube = await pollOnce();
+                wifiOn = true;
+                Transport.kind = 'wifi'; Transport.write = wifiWrite;
+                $('#btnDisconnect').disabled = false;
+                $('#stLink').textContent = 'Wi-Fi';
+                if (cube) { wifiCubeSeen = true; setConnBanner('Đã kết nối camera. Đang chờ cube trả lời…', 'ok'); greetCube(); }
+                else setConnBanner('Đã kết nối camera, nhưng camera chưa thấy cube. Bật cube và để gần camera — sẽ tự nối.', 'warn');
+                wifiLoop();
+            } catch (e) {
+                setConnBanner('Không kết nối được camera tại ' + wifiBase + '. Kiểm tra: (1) máy này đang vào Wi-Fi "migel"; (2) camera đã bật và vào Wi-Fi — màn hình cube hiện "Web: http://…"; (3) nhập đúng địa chỉ đó vào ô phía trên rồi bấm lại.', 'error');
+            }
+        }
+        async function disconnectAll(silent) {
+            wifiOn = false;
+            clearInterval(helloTimer);
+            Transport.kind = null; Transport.write = null;
+            $('#btnDisconnect').disabled = true;
+            $('#stLink').textContent = '—';
+            if (!silent) setConnBanner('Đã ngắt kết nối.', 'warn');
+        }
+
+        $('#btnWifi').addEventListener('click', connectWifi);
+        $('#btnDisconnect').addEventListener('click', () => disconnectAll(false));
+        $('#camAddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectWifi(); });
+        if (servedByCamera) {
+            $('#camAddrRow').style.display = 'none';
+            setTimeout(connectWifi, 300);               // mở từ camera: tự kết nối
+        } else {
+            try { $('#camAddr').value = localStorage.getItem(KEY_CAM_ADDR) || ''; } catch (e) {}
+        }
+
+        /* =========================================================
+           7. SSI — công thức (spec mục 8)
+           ========================================================= */
+        const WEIGHTS = { A: 0.35, E: 0.20, B: 0.20, D: 0.15, delta: 0.10 };
+        const COMPONENTS = [
+            { key: 'A',     label: 'Tuân thủ cam kết', weight: WEIGHTS.A,     desc: 'Thời gian giữ đúng mặt phiên học' },
+            { key: 'E',     label: 'Điều kiện môi trường', weight: WEIGHTS.E, desc: 'Ánh sáng (BH1750) + sự kiện ồn (MAX9814)' },
+            { key: 'D',     label: 'Gián đoạn chủ động', weight: WEIGHTS.D,  desc: 'Số lần đổi mặt (MPU6050)' },
+            { key: 'delta', label: 'Phản xạ',  weight: WEIGHTS.delta, desc: 'Stroop sau phiên (so với trước phiên nếu có)' }
+        ];
+
+        function luxScore(x) {
+            if (x >= 300 && x <= 750) return 1.0;
+            if ((x >= 200 && x < 300) || (x > 750 && x <= 1000)) return 0.6;
+            if ((x >= 100 && x < 200) || (x > 1000 && x <= 1500)) return 0.3;
+            return 0.0;
+        }
+        function roundHalfUp(x) { return Math.floor(x + 0.5); }
+
+        // Giống hệt score() trong DevKit.ino: chỉ tính thành phần có cảm biến (mask),
+        // chuẩn hóa lại trọng số, không tính khi phiên bị huỷ hoặc < 10 phút.
+        function computeSSI(res) {
+            const plannedMin = res.pm || res.plannedMin || 25;
+            const plannedS = plannedMin * 60;
+            const mask = res.mask != null ? res.mask : 7;           // dữ liệu cũ không có mask: coi như đủ cảm biến
+            const A = clamp((res.tv || 0) / 1000 / plannedS, 0, 1);
+
+            let eSum = 0, eW = 0;
+            if ((mask & 1) && res.Elight != null) { eSum += 0.6 * clamp(res.Elight, 0, 1); eW += 0.6; }
+            if (mask & 2) { eSum += 0.4 / (1 + (res.noise || 0) / Math.max(1, roundHalfUp(plannedMin / 12.5))); eW += 0.4; }
+            const E = eW ? eSum / eW : null;
+            const D = 1 / (1 + (res.flip || 0) / Math.max(1, roundHalfUp(plannedMin / 12.5)));
+
+            let delta = null;
+            if (res.pre && res.post) {
+                const r = (res.pre - res.post) / res.pre;
+                delta = clamp(clamp(0.5 + 1.5 * r, 0, 1) - 0.10 * (res.err || 0), 0, 1);
+            } else if (res.post) {
+                // Chỉ có bài SAU phiên: chấm theo chính thời gian phản xạ (400 ms = 100, 1600 ms = 0), giống cube.
+                delta = clamp(clamp((1600 - res.post) / 1200, 0, 1) - 0.10 * (res.err || 0), 0, 1);
+            }
+            const parts = { A: A, E: E, D: D, delta: delta };   // Vắng mặt (B) đã bỏ
+            let sum = 0, w = 0;
+            COMPONENTS.forEach((c) => { const v = parts[c.key]; if (v != null) { sum += c.weight * v; w += c.weight; } });
+            let total = w ? 100 * sum / w : null;
+            let note = '';
+            if (res.end === 3) { total = null; note = 'Phiên bị huỷ (tạm dừng quá lâu) nên không tính SSI.'; }
+            else if ('ssi' in res && res.ssi == null) { total = null; note = 'Phiên ngắn hơn 10 phút nên cube không tính SSI.'; }
+            return { total: total, parts: parts, note: note };
+        }
+
+        function ssiLabel(v) {
+            if (v >= 80) return 'Ổn định cao';
+            if (v >= 60) return 'Khá ổn định';
+            if (v >= 40) return 'Có nhiễu';
+            return 'Nhiễu nhiều';
+        }
+
+        /* =========================================================
+           8. LƯU TRỮ (LocalStorage, có xử lý lỗi quota)
+           ========================================================= */
+        const KEY_SESSIONS = 'focuscube.sessions';
+        const KEY_STREAK = 'focuscube.streak';
+
+        function loadSessions() {
+            try {
+                const raw = localStorage.getItem(KEY_SESSIONS);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) {
+                console.warn('[FocusCube] không đọc được LocalStorage:', e);
+                return [];
+            }
+        }
+        function saveSessions(list) {
+            try {
+                localStorage.setItem(KEY_SESSIONS, JSON.stringify(list.slice(-200)));  // FIFO tối đa 200
+                return true;
+            } catch (e) {
+                setConnBanner('Không lưu được lịch sử phiên (bộ nhớ trình duyệt bị chặn hoặc đầy).', 'warn');
+                return false;
+            }
+        }
+        function loadStreak() {
+            try {
+                const raw = localStorage.getItem(KEY_STREAK);
+                const s = raw ? JSON.parse(raw) : null;
+                return (s && typeof s === 'object') ? s : { current: 0, best: 0, lastDate: '' };
+            } catch (e) { return { current: 0, best: 0, lastDate: '' }; }
+        }
+        function saveStreak(s) {
+            try { localStorage.setItem(KEY_STREAK, JSON.stringify(s)); } catch (e) { /* ignore */ }
+        }
+        function todayKey(d) {
+            const dt = d || new Date();
+            return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+        }
+
+        /* =========================================================
+           9. RENDER KẾT QUẢ / BIỂU ĐỒ (results-viz)
+           ========================================================= */
+        const CHART_COLORS = {
+            A: '#4F46E5', E: '#0EA5E9', B: '#A855F7', D: '#F59E0B', delta: '#10B981'
+        };
+
+        function renderSsi(session) {
+            const ssi = session.ssi || {};
+            const parts = ssi.parts || {};
+            const total = ssi.total != null ? ssi.total : null;
+
+            $('#ssi-total').textContent = total != null ? total.toFixed(1) : '—';
+            $('#ssi-label').textContent = total != null
+                ? ssiLabel(total) + ' · chỉ số cá nhân, không phải chuẩn so sánh'
+                : (session.ssiNote || 'Chưa có dữ liệu phiên nào.');
+
+            // Biểu đồ thanh (không canvas, không WebGL → nhẹ, co giãn tốt trên mobile)
+            const chart = $('#ssiChart');
+            chart.innerHTML = '';
+            const table = $('#ssiTable');
+            table.innerHTML = '';
+
+            if (total == null) {
+                chart.innerHTML = '<p class="text-sm text-slate-400">' + (session.ssiNote ? 'Phiên này không có điểm SSI.' : 'Chưa có dữ liệu để vẽ biểu đồ.') + '</p>';
+            } else {
+                const labels = [];
+                COMPONENTS.forEach((c) => {
+                    const v = parts[c.key];
+                    const contrib = (v == null) ? 0 : v * c.weight * 100;
+                    const maxContrib = c.weight * 100;
+                    const pct = maxContrib > 0 ? (contrib / maxContrib) * 100 : 0;
+
+                    const row = document.createElement('div');
+                    row.className = 'chart-row';
+                    row.innerHTML =
+                        '<span class="text-sm font-bold text-slate-700">' + c.label + '</span>' +
+                        '<span class="ssi-bar-track"><span class="ssi-bar-fill" style="width:' + pct.toFixed(1) + '%; background:' + CHART_COLORS[c.key] + '"></span></span>' +
+                        '<span class="text-sm font-mono text-slate-600 tabular-nums">' +
+                            (v == null ? '—' : contrib.toFixed(1) + ' / ' + maxContrib.toFixed(0)) +
+                        '</span>';
+                    chart.appendChild(row);
+                    labels.push(c.label + ': ' + (v == null ? 'không có dữ liệu' : contrib.toFixed(1) + ' điểm') + '. ');
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = '<th scope="row" class="py-2 pr-4 font-semibold text-slate-700">' + c.label + '</th>' +
+                                   '<td class="py-2 pr-4 font-mono text-xs">' + c.weight.toFixed(2) + '</td>' +
+                                   '<td class="py-2 pr-4 font-mono text-xs">' + (v == null ? '—' : v.toFixed(3)) + '</td>' +
+                                   '<td class="py-2 font-mono text-xs">' + (v == null ? '—' : contrib.toFixed(1)) + '</td>';
+                    table.appendChild(tr);
+                });
+                chart.setAttribute('aria-label', 'Biểu đồ phân rã điểm SSI theo năm thành phần. ' + labels.join(' '));
+            }
+
+            // Yếu tố kéo điểm nhiều nhất — câu cụ thể, không chỉ con số
+            $('#ssi-weak').textContent = session.weakText || '—';
+
+            const stroop = session.stroop || {};
+            $('#ssiPre').textContent  = stroop.preMs  ? (stroop.preMs + ' ms')  : '—';
+            $('#ssiPost').textContent = stroop.postMs ? (stroop.postMs + ' ms') : '—';
+
+            const meta = [];
+            if (session.plannedMin) meta.push(session.plannedMin + ' phút');
+            if (session.sessionFace != null && FACES[session.sessionFace]) meta.push('mặt ' + FACES[session.sessionFace].name);
+            if (session.endReason) meta.push({
+                completed: 'hoàn thành', early_end: 'kết thúc sớm',
+                abandoned: 'bỏ dở', aborted: 'đã huỷ'
+            }[session.endReason] || session.endReason);
+            $('#ssiMeta').textContent = meta.join(' · ') || '—';
+
+            const cubeVal = session.ssiCube;
+            if (cubeVal != null && total != null) {
+                const diff = Math.abs(cubeVal - total);
+                $('#ssiCheck').textContent = diff > 0.5
+                    ? 'Lệch ' + diff.toFixed(1) + ' điểm (đã ghi cảnh báo)'
+                    : 'Khớp (' + diff.toFixed(1) + ')';
+                $('#ssiCheck').className = 'font-bold mt-1 ' + (diff > 0.5 ? 'text-amber-700' : 'text-emerald-700');
+            } else {
+                $('#ssiCheck').textContent = '—';
+                $('#ssiCheck').className = 'font-bold text-slate-700 mt-1';
+            }
+        }
+
+        function renderHistory(list) {
+            const body = $('#historyRows');
+            body.innerHTML = '';
+            $('#historyEmpty').style.display = list.length ? 'none' : 'block';
+            list.slice().reverse().forEach((s) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-t border-slate-100';
+                tr.innerHTML =
+                    '<td class="py-2 pr-4 font-mono text-xs">' + fmtDateTime(s.id) + '</td>' +
+                    '<td class="py-2 pr-4">' + (s.sessionFace != null && FACES[s.sessionFace] ? FACES[s.sessionFace].name : '—') + '</td>' +
+                    '<td class="py-2 pr-4">' + ({
+                        completed: 'Hoàn thành', early_end: 'Kết thúc sớm',
+                        abandoned: 'Bỏ dở', aborted: 'Huỷ'
+                    }[s.endReason] || '—') + '</td>' +
+                    '<td class="py-2 pr-4 font-mono">' + (s.flips != null ? s.flips : '—') + '</td>' +
+                    '<td class="py-2 font-mono font-bold text-indigo-700">' +
+                        (s.ssi && s.ssi.total != null ? s.ssi.total.toFixed(1) : '—') + '</td>';
+                body.appendChild(tr);
+            });
+        }
+
+        function renderStreak() {
+            const sessions = loadSessions();
+            const streak = loadStreak();
+            const days = new Set(sessions.map((s) => (s.id || '').slice(0, 10)).filter(Boolean));
+            const bars = $('#streakBars');
+            bars.innerHTML = '';
+
+            // 7 ngày gần nhất
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const key = todayKey(d);
+                const has = days.has(key);
+                const bar = document.createElement('div');
+                bar.className = 'flex-1 rounded-t-lg transition-all';
+                bar.style.height = has ? '38px' : '10px';
+                bar.style.background = has ? '#4F46E5' : '#E2E8F0';
+                bars.appendChild(bar);
+            }
+            $('#streakText').textContent = streak.current > 0
+                ? 'Bạn đã học ' + streak.current + ' ngày liên tiếp (kỷ lục: ' + streak.best + ' ngày).'
+                : 'Chưa có phiên nào được lưu.';
+        }
+
+        function exportCsv() {
+            const list = loadSessions();
+            if (!list.length) {
+                setConnBanner('Chưa có phiên nào để xuất. Hãy hoàn tất ít nhất một phiên FocusCube.', 'warn');
+                return;
+            }
+            const header = ['id', 'plannedMin', 'actualMin', 'sessionFace', 'endReason', 'flips', 'lifts',
+                            'avgLux', 'noiseEvents', 'stroopPreMs', 'stroopPostMs', 'stroopPostErrors',
+                            'ssiTotal', 'ssiA', 'ssiE', 'ssiD', 'ssiDelta', 'ssiCube', 'fwVersion', 'valid'];
+            const lines = [header.join(',')];
+            list.forEach((s) => {
+                const env = s.env || {}, st = s.stroop || {}, si = s.ssi || {}, p = si.parts || {};
+                lines.push([
+                    s.id, s.plannedMin, s.actualMin, s.sessionFace, s.endReason, s.flips, s.lifts,
+                    env.avgLux, env.noiseEvents, st.preMs, st.postMs, st.postErrors,
+                    si.total, p.A, p.E, p.D, p.delta, s.ssiCube, s.fwVersion, s.valid
+                ].map((v) => (v == null ? '' : String(v))).join(','));
+            });
+            try {
+                const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'focuscube_sessions.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (e) {
+                setConnBanner('Không xuất được CSV trên trình duyệt này.', 'error');
+            }
+        }
+        $('#btnExportCsv').addEventListener('click', exportCsv);
+
+        /* =========================================================
+           10. APP: nhận dữ liệu từ cube
+           ========================================================= */
+        // ---- Lịch sử Stroop: cả bài trên web lẫn game trên cube ----
+        const KEY_STROOP = 'focuscube.stroop';
+        const KEY_LAST_END = 'focuscube.lastSessionEnd';   // lúc nhận kết quả phiên mới nhất (ms)
+        const STROOP_KIND = { pre: 'Trước phiên', post: 'Sau phiên', free: 'Tự do', cube: 'Game trên cube' };
+        function loadStroop() {
+            try { const a = JSON.parse(localStorage.getItem(KEY_STROOP) || '[]'); return Array.isArray(a) ? a : []; }
+            catch (e) { return []; }
+        }
+        function saveStroopEntry(entry) {
+            const list = loadStroop(); list.push(entry);
+            try { localStorage.setItem(KEY_STROOP, JSON.stringify(list.slice(-100))); } catch (e) {}
+            renderStroopHistory();
+        }
+        function renderStroopHistory() {
+            const body = $('#stroopRows'); if (!body) return;
+            const list = loadStroop();
+            $('#stroopEmpty').style.display = list.length ? 'none' : 'block';
+            body.innerHTML = '';
+            list.slice().sort((x, y) => x.at - y.at).slice(-10).reverse().forEach((e) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-t border-slate-100';
+                tr.innerHTML = '<td class="py-2 pr-3 font-mono text-xs">' + new Date(e.at).toLocaleString('vi-VN') + '</td>' +
+                    '<td class="py-2 pr-3">' + (STROOP_KIND[e.kind] || '—') + '</td>' +
+                    '<td class="py-2 pr-3 font-mono">' + (e.rtMs ? (e.rtMs / 1000).toFixed(2) + ' s' : '—') + '</td>' +
+                    '<td class="py-2 font-mono">' + (e.errors != null ? e.errors : '—') + '</td>';
+                body.appendChild(tr);
+            });
+        }
+
+        const MODE_NAMES = { 0: 'Xem kết quả', 1: 'Tắt', 2: 'Pomodoro 25 phút', 3: 'Tập trung sâu 45 phút', 4: 'Stroop', 5: 'Kiểm tra 15 phút' };
+        const PHASE_NAMES = { 1: 'sẵn sàng', 2: 'đếm ngược', 3: 'đang học', 4: 'tạm dừng', 5: 'nghỉ', 6: 'tổng kết' };
+        const CAM_STATES = {
+            0: 'Đang tìm camera', 1: 'Hoạt động', 2: 'Chờ Wi-Fi (vẫn ghi ảnh)', 3: 'Thiếu thẻ SD', 4: 'Lỗi cảm biến ảnh'
+        };
+        const KEY_CAMERA = 'focuscube.camera';
+        function loadCameraReports() {
+            try { const a = JSON.parse(localStorage.getItem(KEY_CAMERA) || '[]'); return Array.isArray(a) ? a : []; }
+            catch (e) { return []; }
+        }
+        function renderCameraReport(r) {
+            if (!r) return;
+            const set = (id, v) => { $(id).textContent = (v == null ? '—' : v); };
+            set('#camCaptured', r.captured); set('#camAnalyzed', r.analyzed); set('#camEpisodes', r.episodes);
+            set('#camUnknown', r.unknown); set('#camPhone', r.phone); set('#camAway', r.away);
+            set('#camFailed', r.failedAi);
+            let text = 'Phiên camera #' + (r.session || '?') + ': AI đã phân tích ' + (r.analyzed || 0) + '/' + (r.captured || 0) +
+                       ' ảnh, ' + (r.episodes || 0) + ' đợt gián đoạn.';
+            if (r.captured > 0 && !r.analyzed) text += ' Chưa phân tích được ảnh nào — kiểm tra Wi-Fi và API key của camera.';
+            else if (r.failedAi > 0) text += ' Có ' + r.failedAi + ' ảnh lỗi khi gọi AI.';
+            if (r.receivedAt) text += ' (nhận lúc ' + new Date(r.receivedAt).toLocaleString('vi-VN') + ')';
+            $('#camSummary').textContent = text;
+        }
+
+        const FocusCubeApp = {
+            lastState: null,
+            onMessage(msg) {
+                switch (msg.t) {
+                    case 'hello': this.onHello(msg); break;
+                    case 'st': this.lastState = msg; this.renderState(msg); break;
+                    case 'ev': this.renderEvent(msg); break;
+                    case 'res': this.onSessionResult(msg); break;
+                    case 'camera_res': this.onCameraReport(msg); break;
+                    case 'game': {
+                        // Cube lưu 20 game gần nhất và gửi lại khi DUMP → gộp theo id, không nhân đôi.
+                        const gid = msg.id != null ? 'cube:' + msg.id + ':' + (msg.at || 0) : null;
+                        if (gid && loadStroop().some((e) => e.gid === gid)) break;
+                        saveStroopEntry({ at: msg.at ? msg.at * 1000 : Date.now(), kind: 'cube', rtMs: msg.rt || 0, errors: msg.err || 0, correct: msg.correct || 0, source: 'cube', gid: gid });
+                        if (!this.syncing) setConnBanner('Đã lưu game Stroop trên cube: ' + (msg.correct || 0) + ' đúng, ' + (msg.err || 0) + ' sai, phản xạ ' + ((msg.rt || 0) / 1000).toFixed(2) + ' s.', 'ok');
+                        break;
+                    }
+                    case 'imu_recover':
+                        setConnBanner('Cube vừa tự khởi động lại cảm biến nghiêng (' + (msg.why || '?') + '). Nếu lặp lại nhiều, hãy đổi cục sạc/cáp.', 'warn');
+                        break;
+                    case 'ack':
+                        if (msg.cmd === 'DUMP' && msg.ok) {
+                            this.syncing = false;
+                            const n = loadSessions().length;
+                            setConnBanner('Đã đồng bộ lịch sử từ cube (' + n + ' phiên trên web). Lật mặt Đỏ (25 phút), Xanh (45 phút) hoặc Vàng (15 phút) để học.', 'ok');
+                            break;
+                        }
+                        if (!msg.ok) setConnBanner('Cube từ chối lệnh "' + (msg.cmd || '?') + '" (' + (msg.err || 'không đúng lúc') + ').', 'warn');
+                        break;
+                    default: break;   // diag, imu_cfg, game: chỉ dùng khi gỡ lỗi
+                }
+            },
+            onHello(msg) {
+                const wasRunning = this.lastState && (this.lastState.ph === 3 || this.lastState.ph === 4);
+                lastHello = msg;
+                $('#stFw').textContent = msg.fw || '—';
+                $('#stCal').textContent = msg.quick ? 'Chế độ demo (lật nhanh)' : (msg.cal ? 'Đã hiệu chỉnh' : 'Chưa hiệu chỉnh');
+                $('#stLink').textContent = 'Wi-Fi';
+                if (wasRunning) {
+                    setConnBanner('Cube vừa khởi động lại — phiên đang chạy bị gián đoạn và sẽ không được lưu.', 'warn');
+                } else {
+                    setConnBanner('Đã kết nối FocusCube (firmware ' + (msg.fw || '?') + '). Lật mặt Đỏ (25 phút), Xanh (45 phút) hoặc Vàng (15 phút) lên trên để bắt đầu.', 'ok');
+                }
+                sendClock();
+                // Lấy lại các phiên cube đã lưu (kể cả phiên chạy lúc web chưa mở) — trùng thì tự gộp.
+                this.syncing = true;
+                setTimeout(() => { if (Transport.write) Transport.write('DUMP').catch(() => {}); }, 400);
+                setTimeout(() => { this.syncing = false; }, 15000);
+            },
+            renderState(s) {
+                $('#tRemain').textContent = s.rem != null ? fmtClock(s.rem) : '—';
+                $('#tElapsed').textContent = s.el != null ? fmtClock(s.el) : '—';
+                $('#tLux').textContent = (s.lux != null ? s.lux + ' lux' : '—') + ((s.noise && (s.ph === 3 || s.ph === 4)) ? ' · ' + s.noise + ' lần ồn' : '');
+                $('#tFlip').textContent = s.flip != null ? s.flip : '—';
+                $('#tLift').textContent = s.lift != null ? s.lift : '—';
+                if (s.cam != null) {
+                    let camText = CAM_STATES[s.cam] || '—';
+                    if ((s.ph === 3 || s.ph === 4) && s.camCap) camText += ' · ' + s.camCap + ' ảnh';
+                    $('#tCam').textContent = camText;
+                    $('#stCam').textContent = CAM_STATES[s.cam] || '—';
+                    $('#stCam').className = 'font-bold mt-1 ' + (s.cam === 1 ? 'text-emerald-700' : s.cam === 2 ? 'text-amber-700' : s.cam >= 3 ? 'text-rose-700' : 'text-slate-500');
+                }
+                applyFace(s.face);
+                if (FACES[s.face] && PHASE_NAMES[s.ph]) $('#faceLabel').textContent += ' · ' + PHASE_NAMES[s.ph];
+                if (s.calibrating) $('#faceLabel').textContent = 'Cube đang hiệu chỉnh cảm biến (bước ' + (s.step || '?') + '/6).';
+                // Gửi RT Stroop trước phiên (cube chỉ nhận ở pha sẵn sàng / đếm ngược / đang học)
+                if (stroopPreRt && Transport.write && (s.ph === 1 || s.ph === 2 || s.ph === 3)) {
+                    Transport.write('STROOP_PRE ' + stroopPreRt).catch(() => {});
+                    stroopPreRt = 0;
+                }
+            },
+            renderEvent(e) {
+                if (e.c === 'ARMED') setConnBanner('Đếm ngược 3 giây — giữ yên mặt phiên học.', 'ok');
+                else if (e.c === 'START') setConnBanner('Phiên học đã bắt đầu. Cube và camera đang ghi nhận — cứ tập trung nhé!', 'ok');
+                else if (e.c === 'PAUSE') setConnBanner('Phiên đang tạm dừng.', 'warn');
+                else if (e.c === 'RESUME') setConnBanner('Tiếp tục phiên học.', 'ok');
+                else if (e.c === 'FLIP') setConnBanner('Phát hiện đổi mặt (sang mặt ' + (FACES[e.p] ? FACES[e.p].name : e.p) + ').', 'warn');
+                else if (e.c === 'SESSION_END') setConnBanner('Phiên học kết thúc — đang tính SSI. Báo cáo camera sẽ đến sau khi AI phân tích xong.', 'ok');
+                else if (e.c === 'MODE' && MODE_NAMES[e.p]) setConnBanner('Cube chuyển sang: ' + MODE_NAMES[e.p] + '.', 'ok');
+            },
+            onSessionResult(res) {
+                const ssi = computeSSI(res);
+                const list = loadSessions();
+                const ts = (res.id && res.id > 1600000000) ? res.id * 1000 : Date.now();   // id < 2020 = cube chưa có giờ
+                const key = (res.id || 0) + ':' + (res.seq || 0);
+                const session = {
+                    key: key,
+                    id: new Date(ts).toISOString(),
+                    plannedMin: res.pm || 25,
+                    actualMin: ((res.tv || 0) / 60000),
+                    sessionFace: res.sf != null ? res.sf : null,
+                    endReason: ({ 0: 'completed', 1: 'early_end', 2: 'abandoned', 3: 'aborted' })[res.end] || 'early_end',
+                    flips: res.flip || 0,
+                    lifts: res.lift || 0,
+                    env: { avgLux: res.luxAvg, luxGoodRatio: res.Elight, noiseEvents: res.noise || 0 },
+                    stroop: { preMs: res.pre || 0, postMs: res.post || 0, postErrors: res.err || 0 },
+                    ssi: { total: ssi.total, parts: ssi.parts },
+                    ssiNote: ssi.note,
+                    ssiCube: res.ssi != null ? res.ssi : null,
+                    fwVersion: lastHello && lastHello.fw ? lastHello.fw : '—',
+                    valid: ssi.total != null && ssi.parts.A >= 0.5
+                };
+                session.weakText = ssi.total != null ? buildWeakText(session) : (ssi.note || '—');
+                // Cube gửi lại cùng phiên khi có Stroop sau phiên hoặc lệnh DUMP: cập nhật, không nhân đôi
+                const idx = list.findIndex((x) => x.key === key);
+                const isNew = idx < 0;
+                if (idx >= 0) list[idx] = session; else list.push(session);
+                if (isNew && new Date(ts).toDateString() === new Date().toDateString()) updateStreak();
+                if (isNew && !this.syncing) { try { localStorage.setItem(KEY_LAST_END, String(Date.now())); } catch (e) {} }
+                saveSessions(list);
+                if (!this.syncing || isNew) renderSsi(session);
+                renderHistory(loadSessions());
+                renderStreak();
+                if (session.ssiCube != null && ssi.total != null && Math.abs(session.ssiCube - ssi.total) > 0.5) {
+                    console.warn('[FocusCube] SSI web ≠ SSI cube:', ssi.total, session.ssiCube);
+                }
+            },
+            onCameraReport(r) {
+                const list = loadCameraReports();
+                const key = (r.boot || 0) + ':' + (r.session || 0);
+                const item = Object.assign({}, r, { key: key, receivedAt: Date.now() });
+                const idx = list.findIndex((x) => x.key === key);
+                if (idx >= 0) list[idx] = item; else list.push(item);
+                try { localStorage.setItem(KEY_CAMERA, JSON.stringify(list.slice(-50))); } catch (e) { /* ignore */ }
+                renderCameraReport(item);
+                setConnBanner('Đã nhận báo cáo camera: ' + (r.episodes || 0) + ' đợt gián đoạn trong ' + (r.analyzed || 0) + ' ảnh đã phân tích.', 'ok');
+            },
+            onStroopResult(rtMs, err) {
+                stroopPostRt = rtMs; stroopPostErr = err;
+                if (Transport.write) {
+                    Transport.write('STROOP_POST ' + rtMs + ' ' + err).catch(() => {});
+                }
+            }
+        };
+
+        function buildWeakText(session) {
+            const p = (session.ssi && session.ssi.parts) || {};
+            const notes = [];
+            const max = 100 * WEIGHTS.A;
+            if (p.A != null) notes.push({ loss: max - p.A * WEIGHTS.A * 100, text: 'giữ cube không đúng mặt trong ' + (session.actualMin || 0).toFixed(0) + ' phút' });
+            if (p.D != null) notes.push({ loss: WEIGHTS.D * 100 * (1 - p.D), text: 'đổi mặt ' + (session.flips || 0) + ' lần' });
+            if (p.E != null) notes.push({ loss: WEIGHTS.E * 100 * (1 - p.E), text: 'điều kiện ánh sáng / tiếng ồn trong phòng' });
+            if (!notes.length) return '—';
+            notes.sort((a, b) => b.loss - a.loss);
+            const worst = notes[0];
+            return 'Bạn mất khoảng ' + worst.loss.toFixed(1) + ' điểm vì ' + worst.text + '. Thử một phiên ngắn hơn, hoặc đặt cube ở chỗ yên hơn.';
+        }
+
+        function updateStreak() {
+            const streak = loadStreak();
+            const today = todayKey();
+            if (streak.lastDate === today) return;
+            const y = new Date(); y.setDate(y.getDate() - 1);
+            streak.current = (streak.lastDate === todayKey(y)) ? streak.current + 1 : 1;
+            streak.lastDate = today;
+            streak.best = Math.max(streak.best || 0, streak.current);
+            saveStreak(streak);
+        }
+
+        window.FocusCubeApp = FocusCubeApp;
+
+        /* ---- Nhập dữ liệu thủ công ---- */
+        $('#btnManual').addEventListener('click', () => {
+            const txt = $('#manualData').value;
+            if (!txt.trim()) { setConnBanner('Hãy dán ít nhất một dòng JSON.', 'warn'); return; }
+            let count = 0;
+            txt.split('\n').forEach((line) => {
+                const t = line.trim();
+                if (!t) return;
+                try {
+                    const o = JSON.parse(t);
+                    if (o && (o.t === 'res' || o.t === 'camera_res')) { FocusCubeApp.onMessage(o); count++; }
+                } catch (e) { /* bỏ qua dòng lỗi */ }
+            });
+            if (!count) setConnBanner('Không tìm thấy dòng nào dạng {"t":"res",…} hoặc {"t":"camera_res",…}.', 'error');
+            else setConnBanner('Đã nhập ' + count + ' phiên từ dữ liệu thủ công.', 'ok');
+        });
+
+        /* =========================================================
+           11. FORM ĐĂNG KÝ (validation + thông báo)
+           ========================================================= */
+        $('#newsletterForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = $('#emailInput');
+            const msg = $('#newsletterMsg');
+            const val = (input.value || '').trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+                msg.textContent = 'Email chưa đúng định dạng. Ví dụ: ten@truong.edu.vn';
+                msg.className = 'text-sm mt-3 text-rose-700';
+                input.focus();
+                return;
+            }
+            msg.textContent = 'Cảm ơn bạn! (Chế độ demo — dữ liệu không được gửi lên máy chủ.)';
+            msg.className = 'text-sm mt-3 text-emerald-700';
+            input.value = '';
+        });
+
+        /* =========================================================
+           12. Khởi tạo
+           ========================================================= */
+        (function init() {
+            const list = loadSessions();
+            renderHistory(list);
+            renderStreak();
+            if (list.length) {
+                const last = list[list.length - 1];
+                if (last.ssi) renderSsi(last);
+            }
+            renderStroopHistory();
+            const cams = loadCameraReports();
+            if (cams.length) renderCameraReport(cams[cams.length - 1]);
+            refreshIcons();
+        })();
+
+    })();
+    </script>
+</body>
+</html>
+
